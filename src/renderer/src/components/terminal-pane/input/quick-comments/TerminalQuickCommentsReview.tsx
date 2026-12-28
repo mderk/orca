@@ -16,8 +16,12 @@ type Props = {
   setPrompt: (prompt: string) => void
   pasting: boolean
   pending: boolean
+  submitted: boolean
   pasteStatus: 'pasted' | 'refused' | 'unknown' | null
   onCheck: () => Promise<void>
+  canPaste: boolean
+  onCopy: () => void
+  onSubmit: () => void
   onPaste: () => void
   onReset: () => void
   shouldKeepFocus: () => boolean
@@ -33,8 +37,12 @@ export function TerminalQuickCommentsReview({
   setPrompt,
   pasting,
   pending,
+  submitted,
   pasteStatus,
   onCheck,
+  canPaste,
+  onCopy,
+  onSubmit,
   onPaste,
   onReset,
   shouldKeepFocus
@@ -47,11 +55,17 @@ export function TerminalQuickCommentsReview({
     <div className="absolute right-2 bottom-2 z-20">
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <Button type="button" size="sm" variant="outline">
-            <MessageSquare />
-            {t('components.terminal.quickComments.count', '{{count}} comments', {
+          <Button
+            type="button"
+            size="xs"
+            variant="outline"
+            className="gap-1 bg-popover shadow-floating dark:bg-popover"
+            aria-label={t('components.terminal.quickComments.count', 'Comments ({{count}})', {
               count: comments.length
             })}
+          >
+            <MessageSquare />
+            {comments.length}
           </Button>
         </PopoverTrigger>
         <PopoverContent
@@ -99,10 +113,15 @@ export function TerminalQuickCommentsReview({
                         'components.terminal.quickComments.unknown',
                         'Check the terminal. The paste may have completed.'
                       )
-                    : t(
-                        'components.terminal.quickComments.pasted',
-                        'Review the prompt in the terminal and press Enter there. Comments stay here until the prompt appears in the agent history.'
-                      )}
+                    : submitted
+                      ? t(
+                          'components.terminal.quickComments.submitted',
+                          'Waiting for the prompt to appear in the agent history.'
+                        )
+                      : t(
+                          'components.terminal.quickComments.pasted',
+                          'Review the prompt in the terminal and press Enter there. Comments stay here until the prompt appears in the agent history.'
+                        )}
                 </p>
                 {checked && !checking ? (
                   <p className="text-xs text-muted-foreground" role="status">
@@ -149,6 +168,23 @@ export function TerminalQuickCommentsReview({
                 <Textarea
                   rows={2}
                   value={prompt}
+                  onKeyDown={(event) => {
+                    if (
+                      event.key === 'Enter' &&
+                      !event.nativeEvent.isComposing &&
+                      !event.shiftKey &&
+                      !event.altKey &&
+                      !event.metaKey &&
+                      !event.ctrlKey &&
+                      canPaste
+                    ) {
+                      event.preventDefault()
+                      event.stopPropagation()
+                      if (!pasting && !slash && !event.repeat && comments.length) {
+                        onSubmit()
+                      }
+                    }
+                  }}
                   onChange={(event) => setPrompt(event.currentTarget.value)}
                   aria-label={t('components.terminal.quickComments.prompt', 'Next prompt')}
                   placeholder={t(
@@ -172,17 +208,30 @@ export function TerminalQuickCommentsReview({
                     )}
                   </p>
                 ) : null}
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={pasting || slash || !comments.length}
-                  onClick={() => {
-                    setChecked(false)
-                    onPaste()
-                  }}
-                >
-                  {t('components.terminal.quickComments.paste', 'Paste prompt with comments')}
-                </Button>
+                <div className="flex flex-wrap justify-end gap-1">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={onCopy}
+                    disabled={slash || !comments.length}
+                  >
+                    {t('components.terminal.quickComments.copy', 'Copy')}
+                  </Button>
+                  {canPaste ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      disabled={pasting || slash || !comments.length}
+                      onClick={() => {
+                        setChecked(false)
+                        onPaste()
+                      }}
+                    >
+                      {t('components.terminal.quickComments.paste', 'Paste prompt with comments')}
+                    </Button>
+                  ) : null}
+                </div>
               </>
             )}
           </div>

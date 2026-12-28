@@ -1,3 +1,9 @@
+import { getUtf8ByteLength } from '#shared/text/utf8-byte-limits'
+import { pasteIngestMachine } from '@/lib/agent-session/messaging/terminal/active-agent-note-send-delivery'
+import {
+  resolvePasteIngestHostPlatform,
+  waitForAgentPasteEnterDelay
+} from '@/lib/agent-session/messaging/paste/agent-paste-enter-delay'
 import { findActiveRuntimeTerminal } from '@/lib/agent-session/messaging/terminal/active-agent-note-target'
 import { runtimeEnvironmentIdOrLocalUnlessTwin } from '@/lib/workspace/ownership/worktree-runtime-owner'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
@@ -47,6 +53,8 @@ type TerminalCommentTarget = {
   ptyId: string
   sessionId: string
   getCurrent: () => boolean
+  submit: boolean
+  empty: () => boolean
 }
 
 export type TerminalCommentDelivery = {
@@ -154,12 +162,13 @@ export async function pasteQuickCommentsToTerminal(
       return 'refused'
     }
     assertCurrent()
+    const payload = wrapTerminalBracketedPasteText(normalized)
     const { send } = await callRuntimeRpc(
       runtime,
       'terminal.send',
       {
         terminal: terminal.handle,
-        text: wrapTerminalBracketedPasteText(normalized),
+        text: payload,
         requireAgentStatus: 'sendable',
         client: { id: 'orca-desktop', type: 'desktop' }
       },
@@ -167,6 +176,9 @@ export async function pasteQuickCommentsToTerminal(
         timeoutMs: PASTE_TIMEOUT,
         beforeSend: () => {
           assertCurrent()
+          if (target.submit && !target.empty()) {
+            throw new Error('terminal_input_changed')
+          }
           attempted = true
           onAttempt({ text: normalized, previousPrompt, runtime, sessionId: target.sessionId })
         }
@@ -175,6 +187,34 @@ export async function pasteQuickCommentsToTerminal(
     if (send.accepted !== true) {
       onAttempt(null)
       return 'refused'
+    }
+    if (target.submit) {
+      await waitForAgentPasteEnterDelay(
+        resolvePasteIngestHostPlatform(pasteIngestMachine(runtime, terminal)),
+        getUtf8ByteLength(payload)
+      )
+      assertCurrent()
+      const currentOwner = await resolveTerminalCommentSession(
+        target.worktreeId,
+        makePaneKey(target.tabId, target.leafId)
+      )
+      if (currentOwner !== target.sessionId) {
+        return 'unknown'
+      }
+      const result = await callRuntimeRpc(
+        runtime,
+        'terminal.send',
+        {
+          terminal: terminal.handle,
+          enter: true,
+          requireAgentStatus: 'sendable',
+          client: { id: 'orca-desktop', type: 'desktop' }
+        },
+        { timeoutMs: PASTE_TIMEOUT, beforeSend: assertCurrent }
+      )
+      if (!result.send.accepted) {
+        return 'unknown'
+      }
     }
     return 'pasted'
   } catch {

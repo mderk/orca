@@ -27257,12 +27257,15 @@
         }
       },
       "quickComments": {
+        "copied": "Comments copied",
+        "copy": "Copy",
         "editor": "Comment on selected text",
         "dictate": "Dictate comment",
         "done": "Done",
-        "count": "{{count}} comments",
+        "count": "Comments ({{count}})",
         "remove": "Remove comment",
         "unknown": "Check the terminal. The paste may have completed.",
+        "submitted": "Waiting for the prompt to appear in the agent history.",
         "pasted": "Review the prompt in the terminal and press Enter there. Comments stay here until the prompt appears in the agent history.",
         "unconfirmed": "The submitted prompt has yet to be verified.",
         "allowPaste": "Allow another paste",
