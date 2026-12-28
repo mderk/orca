@@ -221,7 +221,7 @@ export function TerminalQuickCommentEditor({
           variant="composite"
           ref={field}
           value={editor.body}
-          className="min-h-6 max-h-24 flex-1 field-sizing-content py-0.5 font-sans text-sm md:text-sm"
+          className="min-h-6 max-h-24 flex-1 field-sizing-content"
           aria-label={editorLabel}
           placeholder={editorLabel}
           rows={1}

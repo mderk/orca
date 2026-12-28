@@ -52,14 +52,13 @@ export function TerminalQuickCommentsReview({
   const [checked, setChecked] = useState(false)
   const slash = prompt.trimStart().startsWith('/')
   return (
-    <div className="absolute right-2 bottom-2 z-20">
+    <div className="absolute right-2 bottom-2 z-20 flex rounded-md bg-popover shadow-floating">
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
             type="button"
             size="xs"
             variant="outline"
-            className="gap-1 bg-popover shadow-floating dark:bg-popover"
             aria-label={t('components.terminal.quickComments.count', 'Comments ({{count}})', {
               count: comments.length
             })}
@@ -165,32 +164,14 @@ export function TerminalQuickCommentsReview({
               </>
             ) : (
               <>
-                <Textarea
-                  rows={2}
-                  value={prompt}
-                  onKeyDown={(event) => {
-                    if (
-                      event.key === 'Enter' &&
-                      !event.nativeEvent.isComposing &&
-                      !event.shiftKey &&
-                      !event.altKey &&
-                      !event.metaKey &&
-                      !event.ctrlKey &&
-                      canPaste
-                    ) {
-                      event.preventDefault()
-                      event.stopPropagation()
-                      if (!pasting && !slash && !event.repeat && comments.length) {
-                        onSubmit()
-                      }
-                    }
-                  }}
-                  onChange={(event) => setPrompt(event.currentTarget.value)}
-                  aria-label={t('components.terminal.quickComments.prompt', 'Next prompt')}
-                  placeholder={t(
-                    'components.terminal.quickComments.promptPlaceholder',
-                    'Optional next prompt'
-                  )}
+                <CommentPrompt
+                  prompt={prompt}
+                  setPrompt={setPrompt}
+                  canPaste={canPaste}
+                  pasting={pasting}
+                  slash={slash}
+                  hasComments={comments.length > 0}
+                  onSubmit={onSubmit}
                 />
                 {slash ? (
                   <p className="text-xs text-muted-foreground">
@@ -238,5 +219,46 @@ export function TerminalQuickCommentsReview({
         </PopoverContent>
       </Popover>
     </div>
+  )
+}
+
+function CommentPrompt({
+  prompt,
+  setPrompt,
+  canPaste,
+  pasting,
+  onSubmit,
+  slash,
+  hasComments
+}: Pick<Props, 'prompt' | 'setPrompt' | 'canPaste' | 'pasting' | 'onSubmit'> & {
+  slash: boolean
+  hasComments: boolean
+}): React.JSX.Element {
+  const t = useTranslate()
+  return (
+    <Textarea
+      rows={2}
+      value={prompt}
+      onKeyDown={(event) => {
+        if (
+          event.key === 'Enter' &&
+          !event.nativeEvent.isComposing &&
+          !event.shiftKey &&
+          !event.altKey &&
+          !event.metaKey &&
+          !event.ctrlKey &&
+          canPaste
+        ) {
+          event.preventDefault()
+          event.stopPropagation()
+          if (!pasting && !slash && !event.repeat && hasComments) {
+            onSubmit()
+          }
+        }
+      }}
+      onChange={(event) => setPrompt(event.currentTarget.value)}
+      aria-label={t('components.terminal.quickComments.prompt', 'Next prompt')}
+      placeholder={t('components.terminal.quickComments.promptPlaceholder', 'Optional next prompt')}
+    />
   )
 }
