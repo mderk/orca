@@ -195,7 +195,7 @@ function TerminalQuickComments({
               <Button
                 variant="ghost"
                 size="icon-xs"
-                className="absolute left-0 z-20 w-2 justify-start rounded-none p-0 hover:bg-transparent"
+                className="absolute left-0 z-20 w-2 justify-start"
                 style={{ top: position.top, height: position.height }}
                 aria-label={comment.body}
                 onClick={() => editing.editComment(comment.id)}

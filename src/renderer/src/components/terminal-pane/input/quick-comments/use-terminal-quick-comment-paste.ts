@@ -193,48 +193,13 @@ export function useTerminalQuickCommentPaste({
     )
   }
 
-  const onEnter = useEffectEvent((event: KeyboardEvent) => {
-    if (
-      event.key !== 'Enter' ||
-      event.defaultPrevented ||
-      event.isComposing ||
-      event.metaKey ||
-      event.altKey ||
-      event.ctrlKey ||
-      event.shiftKey ||
-      hasPendingTerminalImeComposition(pane.terminal.element) ||
-      !sessionId ||
-      !status ||
-      status.restoredUnconfirmed ||
-      status.state !== 'done' ||
-      event.target !== pane.terminal.textarea ||
-      !pane.terminal.modes.bracketedPasteMode
-    ) {
-      return
-    }
-    if (pasteAttempts.has(scope)) {
-      event.preventDefault()
-      event.stopImmediatePropagation()
-      return
-    }
-    if (pending || prompt.trim() || readTerminalComposerDraft(pane.terminal) !== '') {
-      return
-    }
-    event.preventDefault()
-    event.stopImmediatePropagation()
-    if (!event.repeat) {
-      void paste(true)
-    }
-  })
-  useEffect(() => {
-    if (!show || !hasComments) {
-      return
-    }
-    const container = pane.container
-    const handle = (event: KeyboardEvent): void => onEnter(event)
-    container.addEventListener('keydown', handle, true)
-    return () => container.removeEventListener('keydown', handle, true)
-  }, [show, hasComments, pane])
+  useTerminalCommentEnter(
+    pane,
+    scope,
+    show && hasComments && !!sessionId && status?.state === 'done' && !status.restoredUnconfirmed,
+    !!pending || !!prompt.trim(),
+    () => void paste(true)
+  )
 
   const copy = async (): Promise<void> => {
     try {
@@ -267,4 +232,51 @@ export function useTerminalQuickCommentPaste({
     onCopy: () => void copy(),
     onReset: releasePendingPaste
   }
+}
+
+function useTerminalCommentEnter(
+  pane: ManagedPane,
+  scope: string,
+  enabled: boolean,
+  blocked: boolean,
+  submit: () => void
+): void {
+  const onEnter = useEffectEvent((event: KeyboardEvent) => {
+    if (
+      event.key !== 'Enter' ||
+      event.defaultPrevented ||
+      event.isComposing ||
+      event.metaKey ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      hasPendingTerminalImeComposition(pane.terminal.element) ||
+      event.target !== pane.terminal.textarea ||
+      !pane.terminal.modes.bracketedPasteMode
+    ) {
+      return
+    }
+    if (pasteAttempts.has(scope)) {
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      return
+    }
+    if (blocked || readTerminalComposerDraft(pane.terminal) !== '') {
+      return
+    }
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    if (!event.repeat) {
+      submit()
+    }
+  })
+  useEffect(() => {
+    if (!enabled) {
+      return
+    }
+    const container = pane.container
+    const handle = (event: KeyboardEvent): void => onEnter(event)
+    container.addEventListener('keydown', handle, true)
+    return () => container.removeEventListener('keydown', handle, true)
+  }, [enabled, pane])
 }
