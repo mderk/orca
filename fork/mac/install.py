@@ -249,9 +249,7 @@ try:
 except Exception:
     if (
         process_is_free()
-        and not sp.run(
-            ["/usr/bin/pgrep", "-x", "Orca mderk"], capture_output=True
-        ).stdout
+        and not sp.run(["/usr/bin/pgrep", "-x", fork.stem], capture_output=True).stdout
     ):
         if prev.exists():
             if fork.exists():
