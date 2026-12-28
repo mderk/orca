@@ -19,24 +19,30 @@ export type SavedComment = {
 
 const entries = new Map<string, SavedComment>()
 const listeners = new Set<() => void>()
-let snapshot: readonly SavedComment[] = []
+const empty: readonly SavedComment[] = []
+const snapshots = new Map<string, readonly SavedComment[]>()
 let persist: ((id: string, entry?: SavedComment) => void) | undefined
 
-function notify(): void {
-  snapshot = Array.from(entries.values())
+function notify(scope?: string): void {
+  if (scope) {
+    snapshots.delete(scope)
+  } else {
+    snapshots.clear()
+  }
   for (const listener of listeners) {
     listener()
   }
 }
 
 function update(id: string, entry?: SavedComment): void {
+  const scope = entry?.scope ?? entries.get(id)?.scope
   if (entry) {
     entries.set(id, entry)
   } else {
     entries.delete(id)
   }
   persist?.(id, entry)
-  notify()
+  notify(scope)
 }
 
 export function forgetComment(entry: SavedComment): void {
@@ -75,24 +81,36 @@ function workspace(scope: string): string | null {
   }
 }
 
+function sessionRecords(scope: string): readonly SavedComment[] {
+  const cached = snapshots.get(scope)
+  if (cached) {
+    return cached
+  }
+  const records = Array.from(entries.values()).filter((entry) => entry.scope === scope)
+  if (!records.length) {
+    return empty
+  }
+  snapshots.set(scope, records)
+  return records
+}
+
+export function useHasCommentHistory(scope: string): boolean {
+  return useSyncExternalStore(subscribe, () =>
+    sessionRecords(scope).some((entry) => entry.state !== 'draft')
+  )
+}
+
 export function useCommentLibrary(scope: string) {
-  const records = useSyncExternalStore(subscribe, () => snapshot)
+  const records = useSyncExternalStore(subscribe, () => sessionRecords(scope))
   const drafts = useSyncExternalStore(quickComments.subscribe, () => quickComments.list(scope))
   return useMemo(() => {
-    const key = workspace(scope)
     const active = new Set(drafts.map((item) => item.id))
     const history = records
-      .filter((entry) =>
-        entry.scope === scope
-          ? entry.state !== 'draft' && !active.has(entry.item.id)
-          : entry.pinned && !!key && workspace(entry.scope) === key
-      )
+      .filter((entry) => entry.state !== 'draft' && !active.has(entry.item.id))
       .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.time - a.time)
-    const pinned = new Set(
-      records.filter((entry) => entry.pinned && entry.scope === scope).map((entry) => entry.item.id)
-    )
+    const pinned = new Set(records.filter((entry) => entry.pinned).map((entry) => entry.item.id))
     return { history, pinned }
-  }, [records, scope, drafts])
+  }, [records, drafts])
 }
 
 function restore(id: string, entry: SavedComment | undefined): void {

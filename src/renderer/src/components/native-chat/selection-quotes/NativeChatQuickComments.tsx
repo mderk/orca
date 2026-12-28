@@ -1,6 +1,7 @@
 import {
   useCallback,
   useEffect,
+  useImperativeHandle,
   useRef,
   useState,
   useSyncExternalStore,
@@ -20,7 +21,8 @@ import { CommentReview, BookmarkAction } from '@/components/quick-comments/Comme
 import {
   bookmarkQuote,
   toggleBookmark,
-  useCommentLibrary
+  useCommentLibrary,
+  useHasCommentHistory
 } from '@/components/quick-comments/comment-library'
 import { requestNativeChatMessageReveal } from '../composer/reply/native-chat-reply-context'
 import { quickComments, type CommentLocation, type QuickComment } from '#shared/quick-comments'
@@ -82,13 +84,15 @@ export function useNativeChatQuickComments(
     quickComments.subscribe,
     () => quickComments.list(scope).length > 0
   )
+  const hasHistory = useHasCommentHistory(scope)
   const anchors = useRef(new Map<string, CommentAnchor>())
   useEffect(() => {
-    if (!attached) {
+    if (!attached && !hasHistory) {
       anchors.current.clear()
     }
-  }, [attached])
+  }, [attached, hasHistory])
   const fallbackAnchor = useRef<HTMLButtonElement>(null)
+  const openList = useRef<((id?: string) => void) | null>(null)
   const sequence = useRef(0)
   const [selection, setSelection] = useState<{
     scope: string
@@ -129,16 +133,30 @@ export function useNativeChatQuickComments(
     })
   }
 
+  const preview = selection?.scope === scope ? selection.edit.anchor : undefined
   return {
     openSelection,
-    marks: { scope, anchors, onEdit, showList: () => fallbackAnchor.current?.click() },
+    hasMarks: attached || hasHistory || !!preview,
+    marks: {
+      scope,
+      anchors,
+      onEdit,
+      preview,
+      showList: (id?: string) => openList.current?.(id)
+    },
     attached,
     list: (
       <NativeChatQuickCommentList
         key={scope}
         scope={scope}
+        openList={openList}
         triggerRef={fallbackAnchor}
         onJump={(item) => {
+          const range = liveAnchor(anchors.current.get(item.id))
+          if (range) {
+            range.startContainer.parentElement?.scrollIntoView({ block: 'center' })
+            return true
+          }
           if (
             item.location?.kind === 'chat' &&
             requestNativeChatMessageReveal(
@@ -149,12 +167,7 @@ export function useNativeChatQuickComments(
           ) {
             return true
           }
-          const range = liveAnchor(anchors.current.get(item.id))
-          if (!range) {
-            return false
-          }
-          range.startContainer.parentElement?.scrollIntoView({ block: 'center' })
-          return true
+          return false
         }}
         onReuse={(item) => {
           const original = item.body
@@ -188,12 +201,14 @@ export function useNativeChatQuickComments(
 
 function NativeChatQuickCommentList({
   scope,
+  openList,
   onEdit,
   onJump,
   onReuse,
   triggerRef
 }: {
   scope: string
+  openList: RefObject<((id?: string) => void) | null>
   onEdit: (comment: QuickComment) => void
   onReuse: (item: QuickComment) => void
   onJump: (item: QuickComment) => boolean
@@ -201,8 +216,17 @@ function NativeChatQuickCommentList({
 }): React.JSX.Element | null {
   const t = useTranslate()
   const comments = useSyncExternalStore(quickComments.subscribe, () => quickComments.list(scope))
-  const [open, setOpen] = useState(false)
   const library = useCommentLibrary(scope)
+  const [open, setOpen] = useState(false)
+  const [historyId, setHistoryId] = useState<string>()
+  useImperativeHandle(
+    openList,
+    () => (id?: string) => {
+      setHistoryId(id)
+      setOpen(true)
+    },
+    []
+  )
   if (comments.length === 0 && !library.history.length) {
     if (open) {
       setOpen(false)
@@ -218,7 +242,13 @@ function NativeChatQuickCommentList({
           : 'native-chat-composer-gutter mx-auto flex w-full max-w-(--chat-content-max-width) shrink-0 justify-end'
       }
     >
-      <Popover open={open} onOpenChange={setOpen}>
+      <Popover
+        open={open}
+        onOpenChange={(next) => {
+          setHistoryId(undefined)
+          setOpen(next)
+        }}
+      >
         <PopoverTrigger asChild>
           <Button
             ref={triggerRef}
@@ -248,7 +278,8 @@ function NativeChatQuickCommentList({
         >
           <div className="grid gap-2 p-2">
             <CommentReview
-              scope={scope}
+              key={historyId}
+              historyId={historyId}
               library={library}
               comments={comments}
               onEdit={(item) => {

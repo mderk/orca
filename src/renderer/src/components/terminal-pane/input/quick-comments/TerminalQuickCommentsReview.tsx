@@ -10,7 +10,6 @@ import { useTranslate } from '@/i18n/use-translate'
 import type { QuickComment } from '#shared/quick-comments'
 
 type Props = {
-  scope: string
   library: ReturnType<typeof useCommentLibrary>
   onReuse: (item: QuickComment) => void
   onJump: (item: QuickComment) => boolean
@@ -35,7 +34,6 @@ type Props = {
 }
 
 export function TerminalQuickCommentsReview({
-  scope,
   library,
   onReuse,
   onJump,
@@ -100,7 +98,6 @@ export function TerminalQuickCommentsReview({
         >
           <div className="grid gap-2 p-2">
             <CommentReview
-              scope={scope}
               library={library}
               onReuse={onReuse}
               onJump={onJump}

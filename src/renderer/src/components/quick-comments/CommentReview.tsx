@@ -56,17 +56,15 @@ export function BookmarkAction({ pinned, onClick }: { pinned: boolean; onClick: 
   )
 }
 
-function SavedLabel({ entry, scope }: { entry: SavedComment; scope: string }) {
+function SavedLabel({ entry }: { entry: SavedComment }) {
   const t = useTranslate()
   const intlLocale = useIntlLocale()
   const label =
-    entry.scope !== scope
-      ? t('quickComments.other', 'Another session')
-      : entry.state === 'sent'
-        ? t('quickComments.sent', 'Sent')
-        : entry.state === 'unconfirmed'
-          ? t('quickComments.unknown', 'Delivery unconfirmed')
-          : t('quickComments.bookmark', 'Bookmark')
+    entry.state === 'sent'
+      ? t('quickComments.sent', 'Sent')
+      : entry.state === 'unconfirmed'
+        ? t('quickComments.unknown', 'Delivery unconfirmed')
+        : t('quickComments.bookmark', 'Bookmark')
   return (
     <div className="flex items-center gap-1 text-xs text-muted-foreground">
       {entry.pinned ? <BookmarkCheck className="size-3" /> : null}
@@ -82,7 +80,7 @@ function SavedLabel({ entry, scope }: { entry: SavedComment; scope: string }) {
 }
 
 type Props = {
-  scope: string
+  historyId?: string
   library: ReturnType<typeof useCommentLibrary>
   comments: readonly QuickComment[]
   pendingItems?: ReadonlySet<QuickComment>
@@ -95,7 +93,7 @@ type Props = {
 }
 
 export function CommentReview({
-  scope,
+  historyId,
   library,
   comments,
   pendingItems,
@@ -107,11 +105,13 @@ export function CommentReview({
   children
 }: Props) {
   const t = useTranslate()
-  const [past, setPast] = useState(false)
+  const [past, setPast] = useState(!!historyId)
   const [missing, setMissing] = useState<string>()
   const history = (!comments.length || past) && library.history.length > 0
   const rows = history
-    ? library.history.map((entry) => ({ item: entry.item, entry }))
+    ? library.history
+        .map((entry) => ({ item: entry.item, entry }))
+        .sort((a, b) => Number(b.item.id === historyId) - Number(a.item.id === historyId))
     : comments.map((item) => ({ item, entry: undefined }))
   const jump = t('quickComments.jump', 'Go to selection')
   return (
@@ -146,16 +146,14 @@ export function CommentReview({
       </div>
       <ul className="scrollbar-sleek grid max-h-60 gap-2 overflow-y-auto">
         {rows.map(({ item, entry }) => {
-          const other = entry && entry.scope !== scope
-          const expanded = missing === item.id || other
+          const expanded = missing === item.id || historyId === item.id
           return (
             <li key={item.id} className="grid min-w-0 gap-1 rounded-md border border-border p-2">
-              {entry ? <SavedLabel entry={entry} scope={scope} /> : null}
+              {entry ? <SavedLabel entry={entry} /> : null}
               <button
                 type="button"
                 className="min-w-0 border-l-2 border-border pl-2 text-left text-xs break-words whitespace-pre-wrap text-muted-foreground enabled:hover:text-foreground enabled:hover:underline"
-                title={other ? undefined : jump}
-                disabled={other}
+                title={jump}
                 onClick={() => {
                   if (onJump(item)) {
                     onClose()
@@ -190,7 +188,7 @@ export function CommentReview({
                 {entry ? (
                   <Action
                     label={t('quickComments.reuse', 'Use in next message')}
-                    onClick={() => onReuse(other ? { ...item, location: undefined } : item)}
+                    onClick={() => onReuse(item)}
                   >
                     <CornerUpLeft />
                   </Action>
@@ -202,15 +200,13 @@ export function CommentReview({
                     <Pencil />
                   </Action>
                 )}
-                {!other || entry.state === 'bookmark' ? (
-                  <Action
-                    label={t('quickComments.remove', 'Remove comment')}
-                    destructive
-                    onClick={() => (entry ? forgetComment(entry) : onRemove(item.id))}
-                  >
-                    <Trash2 />
-                  </Action>
-                ) : null}
+                <Action
+                  label={t('quickComments.remove', 'Remove comment')}
+                  destructive
+                  onClick={() => (entry ? forgetComment(entry) : onRemove(item.id))}
+                >
+                  <Trash2 />
+                </Action>
               </div>
             </li>
           )

@@ -1,7 +1,9 @@
 import { useEffect, useEffectEvent, useState, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
-import { MessageSquare } from 'lucide-react'
+import { Bookmark, MessageSquare } from 'lucide-react'
+import { useCommentLibrary } from '@/components/quick-comments/comment-library'
 import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/class-names'
 import { useTranslate } from '@/i18n/use-translate'
 import { createDomTextSearchHighlights } from '@/lib/text-search/dom-text-search-highlights'
 import { quickComments, type CommentLocation, type QuickComment } from '#shared/quick-comments'
@@ -25,9 +27,18 @@ export function liveAnchor(anchor: CommentAnchor | undefined): Range | null {
 
 const messageSelector = '[data-native-chat-find-entry], [data-native-chat-message-id]'
 
-export function commentLocation(range: Range, quote: string): CommentLocation | undefined {
+function anchorElement(range: Range): Element | null {
   const start = range.startContainer
-  const source = (start instanceof Element ? start : start.parentElement)?.closest(messageSelector)
+  const root = start.getRootNode()
+  return root instanceof ShadowRoot
+    ? root.host
+    : start instanceof Element
+      ? start
+      : start.parentElement
+}
+
+export function commentLocation(range: Range, quote: string): CommentLocation | undefined {
+  const source = anchorElement(range)?.closest(messageSelector)
   const messageId =
     source?.getAttribute('data-native-chat-find-entry') ||
     source?.getAttribute('data-native-chat-message-id')
@@ -39,7 +50,7 @@ export function commentLocation(range: Range, quote: string): CommentLocation | 
   }
   const prefix = document.createRange()
   prefix.selectNodeContents(source)
-  prefix.setEnd(start, range.startOffset)
+  prefix.setEnd(range.startContainer, range.startOffset)
   const text = range.toString()
   return {
     kind: 'chat',
@@ -97,18 +108,29 @@ export function NativeChatCommentMarks({
   scope,
   rootRef,
   anchors,
+  preview,
   onEdit,
   showList
 }: {
   scope: string
   rootRef: RefObject<HTMLElement | null>
   anchors: RefObject<Map<string, CommentAnchor>>
+  preview?: CommentAnchor
   onEdit: (comment: QuickComment) => void
-  showList: () => void
+  showList: (historyId?: string) => void
 }) {
   const t = useTranslate()
+  const { history } = useCommentLibrary(scope)
   const [marks, setMarks] = useState<Mark[]>([])
-  const edit = useEffectEvent(onEdit)
+  const open = (id: string, shared = false) => {
+    const item = quickComments.list(scope).find((comment) => comment.id === id)
+    if (item && !shared) {
+      onEdit(item)
+    } else {
+      showList(item ? undefined : id)
+    }
+  }
+  const edit = useEffectEvent(open)
   useEffect(() => {
     const root = rootRef.current
     if (!root) {
@@ -129,23 +151,20 @@ export function NativeChatCommentMarks({
       if (!root) {
         return
       }
-      const host = root.querySelector<HTMLElement>('[data-native-chat-window]')
-      if (host !== observed) {
+      const transcript = root.querySelector<HTMLElement>('[data-native-chat-window]')
+      if (transcript !== observed) {
         resize.disconnect()
-        if (host) {
-          resize.observe(host)
+        if (transcript) {
+          resize.observe(transcript)
         }
-        observed = host
+        observed = transcript
       }
       const rows: Mark[] = []
       const ranges: Range[] = []
-      const comments = quickComments.list(scope)
+      const comments = [...quickComments.list(scope), ...history.map((entry) => entry.item)]
+      const ids = new Set(comments.map((item) => item.id))
       for (const [id, anchor] of cache) {
-        if (
-          !comments.some((item) => item.id === id) ||
-          !liveAnchor(anchor) ||
-          !root.contains(anchor.range.startContainer)
-        ) {
+        if (!ids.has(id) || !liveAnchor(anchor) || !root.contains(anchorElement(anchor.range))) {
           cache.delete(id)
         }
       }
@@ -157,20 +176,29 @@ export function NativeChatCommentMarks({
         cache.set(item.id, anchor)
         const { range } = anchor
         ranges.push(range)
-        if (!host?.contains(range.startContainer)) {
+        const host = anchorElement(range)?.closest<HTMLElement>(
+          '[data-native-chat-window], [data-native-chat-scroll]'
+        )
+        if (!host || !root.contains(host)) {
           continue
         }
         const rect = [...range.getClientRects()].find((box) => box.width && box.height)
         if (!rect) {
           continue
         }
-        const top = rect.top + rect.height / 2 - host.getBoundingClientRect().top
-        const sameRow = rows.find((row) => Math.abs(row.top - top) < rect.height * 0.8)
+        const top = rect.top + rect.height / 2 - host.getBoundingClientRect().top + host.scrollTop
+        const sameRow = rows.find(
+          (row) => row.host === host && Math.abs(row.top - top) < rect.height * 0.8
+        )
         if (sameRow) {
           sameRow.shared = true
         } else {
           rows.push({ host, top, id: item.id, shared: false })
         }
+      }
+      const selected = liveAnchor(preview)
+      if (selected && root.contains(anchorElement(selected)) && !ranges.includes(selected)) {
+        ranges.push(selected)
       }
       highlights.setMatches(instance, ranges)
       setMarks((previous) =>
@@ -201,8 +229,8 @@ export function NativeChatCommentMarks({
       ) {
         return
       }
-      for (const item of quickComments.list(scope)) {
-        const range = liveAnchor(cache.get(item.id))
+      for (const [id, anchor] of cache) {
+        const range = liveAnchor(anchor)
         if (
           range &&
           [...range.getClientRects()].some(
@@ -213,7 +241,7 @@ export function NativeChatCommentMarks({
               event.clientY < r.bottom
           )
         ) {
-          edit(item)
+          edit(id)
           return
         }
       }
@@ -229,9 +257,10 @@ export function NativeChatCommentMarks({
       resize.disconnect()
       cancelAnimationFrame(frame)
       root.removeEventListener('click', click)
-      highlights.clear(instance)
+      // The editor and the next render still use these live ranges.
+      highlights.clear(instance, [])
     }
-  }, [scope, rootRef, anchors])
+  }, [scope, rootRef, anchors, history, preview])
 
   return marks.map(({ host, top, id, shared }) =>
     createPortal(
@@ -240,23 +269,23 @@ export function NativeChatCommentMarks({
         variant="chat-ghost"
         size="icon-xs"
         data-native-chat-comment-mark=""
-        className="absolute right-full size-4 -translate-y-1/2"
+        className={cn(
+          'absolute z-10 size-4 -translate-y-1/2 rounded-sm bg-chat-unread/20 text-chat-unread hover:bg-chat-unread/30',
+          host.hasAttribute('data-native-chat-scroll') ? 'left-1' : 'right-full mr-1'
+        )}
         style={{ top }}
         aria-label={
-          shared
+          shared || history.some((entry) => entry.item.id === id)
             ? t('quickComments.title', 'Quick Comments')
             : t('quickComments.edit', 'Edit comment')
         }
-        onClick={() => {
-          const item = quickComments.list(scope).find((comment) => comment.id === id)
-          if (shared) {
-            showList()
-          } else if (item) {
-            onEdit(item)
-          }
-        }}
+        onClick={() => open(id, shared)}
       >
-        <MessageSquare className="size-3.5 text-chat-unread" />
+        {history.some((entry) => entry.item.id === id && entry.state === 'bookmark') ? (
+          <Bookmark className="size-3.5" />
+        ) : (
+          <MessageSquare className="size-3.5" />
+        )}
       </Button>,
       host,
       id
