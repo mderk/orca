@@ -27272,6 +27272,7 @@
         "prompt": "Next prompt",
         "promptPlaceholder": "Optional next prompt",
         "slash": "Use slash commands from the terminal.",
+        "promptRequired": "Return to the agent’s empty prompt and press Enter. Your comments are saved.",
         "refused": "Could not verify an active agent input. Comments were kept.",
         "paste": "Paste prompt with comments"
       }
