@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
-import { Mic } from 'lucide-react'
+import { Check, Mic } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { useTranslate } from '@/i18n/use-translate'
@@ -194,7 +194,7 @@ export function TerminalQuickCommentEditor({
   const editorLabel = t('components.terminal.quickComments.editor', 'Comment on selected text')
   return (
     <form
-      className={`absolute z-30 grid w-70 max-w-[calc(100%-1rem)] gap-2 rounded-md border border-floating-border bg-popover p-2 text-popover-foreground shadow-floating ${style ? '' : 'right-2 bottom-10'}`}
+      className={`absolute z-30 flex w-80 max-w-[calc(100%-1rem)] flex-col gap-1 rounded-md border border-floating-border bg-popover px-2 py-1.5 text-popover-foreground shadow-floating ${style ? '' : 'right-2 bottom-10'}`}
       style={style}
       onBlur={(event) => {
         if (
@@ -210,49 +210,51 @@ export function TerminalQuickCommentEditor({
       }}
     >
       <blockquote
-        className="truncate border-l-2 border-border pl-2 font-mono text-xs text-muted-foreground"
+        className="line-clamp-2 border-l-2 border-border pl-2 text-xs text-muted-foreground"
         title={editor.quote}
       >
         {editor.quote}
       </blockquote>
-      <Textarea
-        autoFocus
-        ref={field}
-        value={editor.body}
-        className="resize-none"
-        aria-label={editorLabel}
-        placeholder={editorLabel}
-        rows={2}
-        onChange={(event) => onChange(event.currentTarget.value)}
-        onCopy={(event) => {
-          if (
-            event.currentTarget.selectionStart === event.currentTarget.selectionEnd &&
-            !editor.body
-          ) {
-            event.preventDefault()
-            event.clipboardData.setData('text/plain', editor.quote)
-          }
-        }}
-        onKeyDown={(event) => {
-          if (event.nativeEvent.isComposing) {
-            return
-          }
-          if (event.key === 'Escape') {
-            event.preventDefault()
-            event.stopPropagation()
-            onCancel()
-          } else if (event.key === 'Enter' && !event.shiftKey) {
-            event.preventDefault()
-            event.stopPropagation()
-            onClose(true)
-          }
-        }}
-      />
-      <div className="flex items-center justify-end gap-1">
+      <div className="flex items-end gap-1">
+        <Textarea
+          autoFocus
+          variant="composite"
+          ref={field}
+          value={editor.body}
+          className="min-h-6 max-h-24 flex-1 field-sizing-content py-0.5 font-sans text-sm md:text-sm"
+          aria-label={editorLabel}
+          placeholder={editorLabel}
+          rows={1}
+          onChange={(event) => onChange(event.currentTarget.value)}
+          onCopy={(event) => {
+            if (
+              event.currentTarget.selectionStart === event.currentTarget.selectionEnd &&
+              !editor.body
+            ) {
+              event.preventDefault()
+              event.clipboardData.setData('text/plain', editor.quote)
+            }
+          }}
+          onKeyDown={(event) => {
+            if (event.nativeEvent.isComposing) {
+              return
+            }
+            if (event.key === 'Escape') {
+              event.preventDefault()
+              event.stopPropagation()
+              onCancel()
+            } else if (event.key === 'Enter' && !event.shiftKey) {
+              event.preventDefault()
+              event.stopPropagation()
+              onClose(true)
+            }
+          }}
+        />
+
         {voiceEnabled ? (
           <Button
             variant="ghost"
-            size="icon-sm"
+            size="icon-xs"
             type="button"
             aria-label={t('components.terminal.quickComments.dictate', 'Dictate comment')}
             onClick={() => {
@@ -263,8 +265,12 @@ export function TerminalQuickCommentEditor({
             <Mic />
           </Button>
         ) : null}
-        <Button type="submit" size="sm">
-          {t('components.terminal.quickComments.done', 'Done')}
+        <Button
+          type="submit"
+          size="icon-xs"
+          aria-label={t('components.terminal.quickComments.done', 'Done')}
+        >
+          <Check />
         </Button>
       </div>
     </form>

@@ -7,7 +7,7 @@ import {
   type CSSProperties
 } from 'react'
 import { createPortal } from 'react-dom'
-import { MessageSquare } from 'lucide-react'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Button } from '@/components/ui/button'
 import type { ManagedPane } from '@/lib/pane-manager/pane-manager-types'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
@@ -104,17 +104,16 @@ function TerminalQuickCommentsGate(props: PaneProps): React.JSX.Element | null {
   }, [needsSession, worktreeId, paneKey, status?.providerSession?.id])
   const sessionId =
     status?.orcaSessionId ?? (resolved?.paneKey === paneKey ? resolved.sessionId : null)
-  // A restored agent can collect drafts before it is safe to paste.
-  if (inShell || !status || !sessionId) {
-    return null
-  }
-  const scope = `terminal:${JSON.stringify([worktreeId, pane.leafId, sessionId])}`
+  const target = !inShell && status ? sessionId : null
+  const scope = target
+    ? `terminal:${JSON.stringify([worktreeId, pane.leafId, target])}`
+    : `selection:${JSON.stringify([worktreeId, tabId, pane.leafId, status?.providerSession?.id])}`
   return createPortal(
     <TerminalQuickComments
       key={scope}
       {...props}
       scope={scope}
-      sessionId={sessionId}
+      sessionId={target}
       status={status}
     />,
     pane.container,
@@ -134,8 +133,8 @@ function TerminalQuickComments({
   getPtyId
 }: PaneProps & {
   scope: string
-  sessionId: string
-  status: AgentStatusEntry
+  sessionId: string | null
+  status: AgentStatusEntry | undefined
 }): React.JSX.Element | null {
   const readComments = useCallback(() => quickComments.list(scope), [scope])
   const comments = useSyncExternalStore(quickComments.subscribe, readComments, readComments)
@@ -148,6 +147,7 @@ function TerminalQuickComments({
     capture: capture && !showReview,
     closeReview: () => setShowReview(false)
   })
+  const editorOpen = !!editing.editor || showReview
   const { waitingForHistory, ...delivery } = useTerminalQuickCommentPaste({
     pane,
     tabId,
@@ -155,6 +155,7 @@ function TerminalQuickComments({
     scope,
     sessionId,
     status,
+    hasComments: comments.length > 0 && !editorOpen,
     show,
     getPtyId,
     onAcknowledged: editing.pruneAnchors,
@@ -168,10 +169,19 @@ function TerminalQuickComments({
     return null
   }
   const { editor, editorField, positions, activePosition } = editing
-  const anchoredStyle = (position: { x: number; y: number }): CSSProperties => ({
-    left: Math.max(8, Math.min(position.x, pane.container.clientWidth - 288)),
-    top: Math.max(8, Math.min(position.y, pane.container.clientHeight - 162))
-  })
+  const editorStyle: CSSProperties | undefined = activePosition
+    ? {
+        left: Math.max(8, Math.min(activePosition.x, pane.container.clientWidth - 328)),
+        ...(activePosition.bottom + 110 <= pane.container.clientHeight || activePosition.top < 110
+          ? {
+              top: Math.min(
+                activePosition.bottom + 4,
+                Math.max(8, pane.container.clientHeight - 108)
+              )
+            }
+          : { bottom: pane.container.clientHeight - activePosition.top + 4 })
+      }
+    : undefined
   return (
     <>
       {comments.map((comment) => {
@@ -180,32 +190,36 @@ function TerminalQuickComments({
           return null
         }
         return (
-          <Button
-            key={comment.id}
-            type="button"
-            variant="outline"
-            size="sm"
-            className="absolute z-20 max-w-48 justify-start"
-            style={anchoredStyle(position)}
-            title={comment.body}
-            onClick={() => editing.editComment(comment.id)}
-          >
-            <MessageSquare />
-            <span className="truncate">{comment.body}</span>
-          </Button>
+          <Tooltip key={comment.id}>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                className="absolute left-0 z-20 w-2 justify-start rounded-none p-0 hover:bg-transparent"
+                style={{ top: position.top, height: position.height }}
+                aria-label={comment.body}
+                onClick={() => editing.editComment(comment.id)}
+              >
+                <span className="h-full w-1 rounded-full bg-primary" />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent side="right" className="max-w-64 break-words">
+              {comment.body}
+            </TooltipContent>
+          </Tooltip>
         )
       })}
       {editor ? (
         <TerminalQuickCommentEditor
           editor={editor}
           field={editorField}
-          style={activePosition ? anchoredStyle(activePosition) : undefined}
+          style={editorStyle}
           onChange={editing.updateBody}
           onClose={editing.closeEditor}
           onCancel={editing.cancelEditor}
         />
       ) : null}
-      {comments.length || waitingForHistory ? (
+      {!editor && (comments.length || waitingForHistory) ? (
         <TerminalQuickCommentsReview
           open={showReview}
           setOpen={setShowReview}
