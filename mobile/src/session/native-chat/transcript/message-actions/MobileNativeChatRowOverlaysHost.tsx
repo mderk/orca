@@ -1,4 +1,13 @@
-import { useCallback, useLayoutEffect, useMemo, useRef, useSyncExternalStore } from 'react'
+import {
+  useCallback,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+  type Dispatch,
+  type SetStateAction
+} from 'react'
 import type { AgentSessionRewindSurface } from '../../../../../../src/shared/agent-session/lifecycle/rewind/agent-session-rewind-request'
 import type { NativeChatMessage } from '../../../../../../src/shared/native-chat/native-chat-types'
 import { triggerMediumImpact } from '../../../../platform/haptics/haptics'
@@ -42,6 +51,7 @@ export function MobileNativeChatRowOverlaysHost({
   rewind,
   rewindUnavailable = null,
   onCommentQuote,
+  editDraft,
   children
 }: {
   conversation: MobileNativeChatConversation
@@ -53,6 +63,8 @@ export function MobileNativeChatRowOverlaysHost({
   rewind?: AgentSessionRewindSurface
   rewindUnavailable?: MobileNativeChatRewindUnavailable | null
   onCommentQuote?: (quote: string) => void
+  /** The chat composer's draft, which Select text can quote into; absent where there is no composer. */
+  editDraft?: Dispatch<SetStateAction<string>>
   children?: React.ReactNode
 }): React.JSX.Element {
   const t = useMobileTranslation()
@@ -76,6 +88,8 @@ export function MobileNativeChatRowOverlaysHost({
     link?: string
   }>(conversation)
   const images = useMemo(() => createMobileNativeChatImageSet(), [])
+  // Absent until a shown composer slot reports in, so no view state can quote into a hidden draft.
+  const [composerPresent, setComposerPresent] = useState(false)
   // Why a ref: every markdown block reads openLink, so a reconnect must not change its identity.
   const linkRouteRef = useRef({ linkOpenMode, onOpenUrlInOrca })
   useLayoutEffect(() => {
@@ -103,7 +117,8 @@ export function MobileNativeChatRowOverlaysHost({
       openRewind,
       imageSource,
       routeLink,
-      openLinkInOrca: onOpenUrlInOrca
+      openLinkInOrca: onOpenUrlInOrca,
+      reportComposerPresent: setComposerPresent
     }),
     [setShown, openRewind, imageSource, images, routeLink, onOpenUrlInOrca]
   )
@@ -127,12 +142,22 @@ export function MobileNativeChatRowOverlaysHost({
         rewindable={shown.actionsFor.rewindable}
         rewindUnavailableMessage={unavailableLine}
         onQuote={onCommentQuote}
+        editDraft={composerPresent ? editDraft : undefined}
         onClose={close}
       />
     ) : shown?.link ? (
       <MobileLinkActionSheet url={shown.link} onClose={close} openInOrca={onOpenUrlInOrca} />
     ) : null
-  }, [shown, setShown, images, onOpenUrlInOrca, unavailableLine, onCommentQuote])
+  }, [
+    shown,
+    setShown,
+    images,
+    onOpenUrlInOrca,
+    unavailableLine,
+    onCommentQuote,
+    editDraft,
+    composerPresent
+  ])
   return (
     <MobileNativeChatRowOverlaysContext.Provider value={overlays}>
       <MarkdownLinkHandlerContext.Provider value={openLink}>

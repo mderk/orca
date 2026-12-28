@@ -97,7 +97,7 @@ export async function dispatchNativeChatStructuredComposerText(
   intent: Pick<
     StructuredAgentSessionSendRequest,
     'alternate' | 'prepareAttachments' | 'onSettled' | 'replyCustody' | 'targetSelection'
-  > & { interactionModeCommand?: string } = {},
+  > & { interactionModeCommand?: string; onLaunchAbandoned?: () => void } = {},
   onPending?: () => void,
   commentScope?: string
 ): Promise<Omit<StructuredAgentSessionCommandOutcome, 'handled'> & { revealsTranscript: boolean }> {

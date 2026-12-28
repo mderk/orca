@@ -228,6 +228,7 @@ export function useMobileNativeChatMessageSend(args: {
             client,
             terminal: handle,
             text: buildNativeChatPasteBytes(outgoingText),
+            ...(images?.length && !outgoingText ? { submitsPrompt: true as const } : {}),
             ...(resolvedLaunchDraft ? { resolvedLaunchDraft } : {}),
             deadline,
             ...(mobileClient ? { mobileClient } : {})
