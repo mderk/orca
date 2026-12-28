@@ -18,7 +18,10 @@ import { tryRuntimeTargetForWorktreeOwner } from '@/store/slices/worktrees/listi
 import { makePaneKey } from '#shared/workspace-layout/stable-pane-id'
 import { toHostSessionPaneKey } from '#shared/workspace-layout/terminal-surface-id'
 import { readRuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
-import type { AgentReadResult } from '#shared/agent-conversations/agent-conversation-contracts'
+import {
+  AGENT_READ_MAX_LIMIT,
+  type AgentReadResult
+} from '#shared/agent-conversations/agent-conversation-contracts'
 import { parseRemoteRuntimePtyId } from '#shared/remote-runtime/remote-runtime-pty-id'
 import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 import { stripTerminalControl } from '#shared/terminal/protocol/escape/terminal-control-stripping'
@@ -55,7 +58,8 @@ type TerminalCommentTarget = {
   sessionId: string
   getCurrent: () => boolean
   submit: boolean
-  empty: () => boolean
+  draft: string
+  unchanged: () => boolean
 }
 
 export type TerminalCommentDelivery = {
@@ -77,7 +81,7 @@ async function latestUserPrompt(
   const result = await callRuntimeRpc<AgentReadResult>(
     runtime,
     'agent.read',
-    { id: sessionId, limit: 12 },
+    { id: sessionId, limit: AGENT_READ_MAX_LIMIT },
     { timeoutMs: PASTE_TIMEOUT, background }
   )
   if (result.kind !== 'terminal' || result.orcaSessionId !== sessionId) {
@@ -85,21 +89,25 @@ async function latestUserPrompt(
   }
   for (const entry of result.entries.toReversed()) {
     if (entry.kind === 'message' && entry.role === 'user') {
-      if (entry.shortened) {
-        throw new Error('terminal_prompt_shortened')
-      }
-      return normalizePrompt(entry.text)
+      return entry.shortened ? null : normalizePrompt(entry.text)
     }
   }
   return null
 }
 
 export async function verifyTerminalCommentDelivery(
-  delivery: TerminalCommentDelivery
-): Promise<boolean> {
-  return (
-    delivery.previousPrompt !== delivery.text &&
-    (await latestUserPrompt(delivery.runtime, delivery.sessionId, true)) === delivery.text
+  deliveries: readonly TerminalCommentDelivery[]
+): Promise<TerminalCommentDelivery | undefined> {
+  const latest = deliveries.at(-1)
+  if (!latest) {
+    return undefined
+  }
+  const prompt = await latestUserPrompt(latest.runtime, latest.sessionId, true)
+  return deliveries.findLast(
+    (delivery) =>
+      delivery.sessionId === latest.sessionId &&
+      delivery.previousPrompt !== delivery.text &&
+      prompt === delivery.text
   )
 }
 
@@ -152,7 +160,10 @@ export async function pasteQuickCommentsToTerminal(
       { terminal: terminal.handle },
       { timeoutMs: PASTE_TIMEOUT }
     )
-    if (!agentStatus.isRunningAgent || agentStatus.status !== 'idle') {
+    if (
+      !agentStatus.isRunningAgent ||
+      (agentStatus.status !== 'idle' && agentStatus.status !== 'working')
+    ) {
       return 'refused'
     }
     const owner = await resolveTerminalCommentSession(
@@ -163,7 +174,9 @@ export async function pasteQuickCommentsToTerminal(
       return 'refused'
     }
     assertCurrent()
-    const payload = wrapTerminalBracketedPasteText(normalized)
+    // The user's draft is already in the TUI. Paste only the new text at its end.
+    const addition = target.draft ? `\n\n${normalized}` : normalized
+    const payload = wrapTerminalBracketedPasteText(addition)
     const { send } = await callRuntimeRpc(
       runtime,
       'terminal.send',
@@ -177,11 +190,16 @@ export async function pasteQuickCommentsToTerminal(
         timeoutMs: PASTE_TIMEOUT,
         beforeSend: () => {
           assertCurrent()
-          if (target.submit && !target.empty()) {
+          if (!target.unchanged()) {
             throw new Error('terminal_input_changed')
           }
           attempted = true
-          onAttempt({ text: normalized, previousPrompt, runtime, sessionId: target.sessionId })
+          onAttempt({
+            text: target.draft + addition,
+            previousPrompt,
+            runtime,
+            sessionId: target.sessionId
+          })
         }
       }
     )
