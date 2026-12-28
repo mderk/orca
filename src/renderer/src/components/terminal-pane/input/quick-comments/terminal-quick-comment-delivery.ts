@@ -5,6 +5,7 @@ import {
   resolvePasteIngestHostPlatform,
   waitForAgentPasteEnterDelay
 } from '@/lib/agent-session/messaging/paste/agent-paste-enter-delay'
+import { getTerminalAgentSendReadiness } from '@/lib/agent-session/messaging/terminal/active-agent-terminal-send-readiness'
 import { findActiveRuntimeTerminal } from '@/lib/agent-session/messaging/terminal/active-agent-note-target'
 import { runtimeEnvironmentIdOrLocalUnlessTwin } from '@/lib/workspace/ownership/worktree-runtime-owner'
 import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
@@ -154,16 +155,11 @@ export async function pasteQuickCommentsToTerminal(
       return 'refused'
     }
     const previousPrompt = await latestUserPrompt(runtime, target.sessionId, false)
-    const { agentStatus } = await callRuntimeRpc(
-      runtime,
-      'terminal.agentStatus',
-      { terminal: terminal.handle },
-      { timeoutMs: PASTE_TIMEOUT }
-    )
-    if (
-      !agentStatus.isRunningAgent ||
-      (agentStatus.status !== 'idle' && agentStatus.status !== 'working')
-    ) {
+    // Codex can be running at its prompt without a title status. Use the same gate as Add to chat.
+    const readiness = await getTerminalAgentSendReadiness(runtime, terminal.handle, {
+      allowLegacyFallback: false
+    })
+    if (readiness.status !== 'sendable') {
       return 'refused'
     }
     const owner = await resolveTerminalCommentSession(
