@@ -2,7 +2,7 @@ import { useState, type ReactNode } from 'react'
 import { Bookmark, BookmarkCheck, Clock, CornerUpLeft, Pencil, Trash2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
-import { useTranslate } from '@/i18n/use-translate'
+import { useIntlLocale, useTranslate } from '@/i18n/use-translate'
 import type { QuickComment } from '#shared/quick-comments'
 import {
   forgetComment,
@@ -58,6 +58,7 @@ export function BookmarkAction({ pinned, onClick }: { pinned: boolean; onClick: 
 
 function SavedLabel({ entry, scope }: { entry: SavedComment; scope: string }) {
   const t = useTranslate()
+  const intlLocale = useIntlLocale()
   const label =
     entry.scope !== scope
       ? t('quickComments.other', 'Another session')
@@ -71,7 +72,10 @@ function SavedLabel({ entry, scope }: { entry: SavedComment; scope: string }) {
       {entry.pinned ? <BookmarkCheck className="size-3" /> : null}
       <span>{label}</span>
       <time className="ml-auto">
-        {new Date(entry.time).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' })}
+        {new Date(entry.time).toLocaleString(intlLocale, {
+          dateStyle: 'short',
+          timeStyle: 'short'
+        })}
       </time>
     </div>
   )
