@@ -95,6 +95,7 @@ export type TerminalDocumentState = {
   normalScrollFrameId: number | null
   selMenu: HTMLElement | null
   btnCopy: HTMLElement | null
+  btnComment: HTMLElement | null
   btnSelAll: HTMLElement | null
   edgeScrollTimer: ReturnType<typeof setInterval> | null
   edgeScrollDir: number
@@ -226,6 +227,7 @@ function createTerminalDocumentState(): TerminalDocumentState {
     normalScrollFrameId: null,
     selMenu: null,
     btnCopy: null,
+    btnComment: null,
     btnSelAll: null,
     edgeScrollTimer: null,
     edgeScrollDir: 0,

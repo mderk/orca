@@ -1,0 +1,183 @@
+import { findActiveRuntimeTerminal } from '@/lib/agent-session/messaging/terminal/active-agent-note-target'
+import { runtimeEnvironmentIdOrLocalUnlessTwin } from '@/lib/workspace/ownership/worktree-runtime-owner'
+import { callRuntimeRpc } from '@/runtime/rpc/calls/runtime-rpc-call'
+import { runtimeTargetForOwnerEnvironment } from '@/runtime/rpc/targets/runtime-client-target'
+import {
+  ptyHostGuardsSendApprovals,
+  selectSendApprovalGuardEnvironmentIds
+} from '@/runtime/hosts/capabilities/send-approval-guard-hosts'
+import { useAppStore } from '@/store/index'
+import { tryRuntimeTargetForWorktreeOwner } from '@/store/slices/worktrees/listing/worktree-owner-target'
+import { makePaneKey } from '#shared/workspace-layout/stable-pane-id'
+import { toHostSessionPaneKey } from '#shared/workspace-layout/terminal-surface-id'
+import { readRuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
+import type { AgentReadResult } from '#shared/agent-conversations/agent-conversation-contracts'
+import { parseRemoteRuntimePtyId } from '#shared/remote-runtime/remote-runtime-pty-id'
+import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
+import { stripTerminalControl } from '#shared/terminal/protocol/escape/terminal-control-stripping'
+import { wrapTerminalBracketedPasteText } from '#shared/terminal/input/terminal-bracketed-paste-text'
+
+const PASTE_TIMEOUT = 8_000
+
+export async function resolveTerminalCommentSession(
+  worktreeId: string,
+  paneKey: string
+): Promise<string | null> {
+  const runtime = tryRuntimeTargetForWorktreeOwner(useAppStore.getState(), worktreeId)
+  if (!runtime) {
+    return null
+  }
+  try {
+    const result = await callRuntimeRpc(
+      runtime,
+      'terminal.agentId',
+      { paneKey: toHostSessionPaneKey(paneKey), worktreeId },
+      { timeoutMs: PASTE_TIMEOUT }
+    )
+    return result.orcaSessionId
+  } catch {
+    return null
+  }
+}
+
+type TerminalCommentTarget = {
+  worktreeId: string
+  tabId: string
+  leafId: string
+  ptyId: string
+  sessionId: string
+  getCurrent: () => boolean
+}
+
+export type TerminalCommentDelivery = {
+  text: string
+  previousPrompt: string | null
+  runtime: RuntimeClientTarget
+  sessionId: string
+}
+
+function normalizePrompt(text: string): string {
+  return text.replace(/\r\n?/g, '\n').trim()
+}
+
+async function latestUserPrompt(
+  runtime: RuntimeClientTarget,
+  sessionId: string,
+  background: boolean
+): Promise<string | null> {
+  const result = await callRuntimeRpc<AgentReadResult>(
+    runtime,
+    'agent.read',
+    { id: sessionId, limit: 12 },
+    { timeoutMs: PASTE_TIMEOUT, background }
+  )
+  if (result.kind !== 'terminal' || result.orcaSessionId !== sessionId) {
+    throw new Error('terminal_conversation_changed')
+  }
+  for (const entry of result.entries.toReversed()) {
+    if (entry.kind === 'message' && entry.role === 'user') {
+      if (entry.shortened) {
+        throw new Error('terminal_prompt_shortened')
+      }
+      return normalizePrompt(entry.text)
+    }
+  }
+  return null
+}
+
+export async function verifyTerminalCommentDelivery(
+  delivery: TerminalCommentDelivery
+): Promise<boolean> {
+  return (
+    delivery.previousPrompt !== delivery.text &&
+    (await latestUserPrompt(delivery.runtime, delivery.sessionId, true)) === delivery.text
+  )
+}
+
+export async function pasteQuickCommentsToTerminal(
+  target: TerminalCommentTarget,
+  text: string,
+  onAttempt: (delivery: TerminalCommentDelivery | null) => void
+): Promise<'pasted' | 'refused' | 'unknown'> {
+  const normalized = normalizePrompt(stripTerminalControl(text))
+  if (!normalized || normalized.startsWith('/')) {
+    return 'refused'
+  }
+  const remote = parseRemoteRuntimePtyId(target.ptyId)
+  const runtime = runtimeTargetForOwnerEnvironment(
+    remote?.environmentId ??
+      runtimeEnvironmentIdOrLocalUnlessTwin(useAppStore.getState(), target.worktreeId)
+  )
+  const assertCurrent = (): void => {
+    if (!target.getCurrent()) {
+      throw new Error('terminal_conversation_changed')
+    }
+  }
+  let attempted = false
+  try {
+    assertCurrent()
+    if (
+      !ptyHostGuardsSendApprovals(
+        selectSendApprovalGuardEnvironmentIds(readRuntimeStatuses()),
+        target.ptyId
+      )
+    ) {
+      return 'refused'
+    }
+    const terminal = await findActiveRuntimeTerminal(
+      runtime,
+      target.worktreeId,
+      target,
+      PASTE_TIMEOUT
+    )
+    if (
+      !terminal ||
+      (remote ? terminal.handle !== remote.handle : terminal.ptyId !== target.ptyId)
+    ) {
+      return 'refused'
+    }
+    const previousPrompt = await latestUserPrompt(runtime, target.sessionId, false)
+    const { agentStatus } = await callRuntimeRpc(
+      runtime,
+      'terminal.agentStatus',
+      { terminal: terminal.handle },
+      { timeoutMs: PASTE_TIMEOUT }
+    )
+    if (!agentStatus.isRunningAgent || agentStatus.status !== 'idle') {
+      return 'refused'
+    }
+    const owner = await resolveTerminalCommentSession(
+      target.worktreeId,
+      makePaneKey(target.tabId, target.leafId)
+    )
+    if (owner !== target.sessionId) {
+      return 'refused'
+    }
+    assertCurrent()
+    const { send } = await callRuntimeRpc(
+      runtime,
+      'terminal.send',
+      {
+        terminal: terminal.handle,
+        text: wrapTerminalBracketedPasteText(normalized),
+        requireAgentStatus: 'sendable',
+        client: { id: 'orca-desktop', type: 'desktop' }
+      },
+      {
+        timeoutMs: PASTE_TIMEOUT,
+        beforeSend: () => {
+          assertCurrent()
+          attempted = true
+          onAttempt({ text: normalized, previousPrompt, runtime, sessionId: target.sessionId })
+        }
+      }
+    )
+    if (send.accepted !== true) {
+      onAttempt(null)
+      return 'refused'
+    }
+    return 'pasted'
+  } catch {
+    return attempted ? 'unknown' : 'refused'
+  }
+}

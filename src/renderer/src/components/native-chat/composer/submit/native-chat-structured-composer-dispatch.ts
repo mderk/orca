@@ -24,10 +24,13 @@ import { nativeChatNoticeFromError } from '../controls/native-chat-composer-noti
 import { AGENT_SESSION_MESSAGE_TOO_LARGE_PARTS } from '../../../../../../shared/agent-session/failures/agent-session-refusal-notice'
 import { agentSessionWriteNoticeText } from '@/lib/agent-session/failure-text/agent-session-write-notice-text'
 import { translate } from '@/i18n/i18n'
+import { quickComments } from '#shared/quick-comments'
 import { imageReferencesToPromptMarkers } from '../../../../../../shared/native-chat/transcript/images/native-chat-sent-image-prompt-markers'
 import type { NativeChatStructuredComposerTransport } from './native-chat-structured-composer-transport'
 import type { NativeChatComposerImageAttachment } from '@/store/native-chat/attachments/native-chat-image-attachment'
 import type { StructuredAgentSessionSendRequest } from '@/lib/agent-session/messaging/structured-delivery/structured-agent-session-send-slot'
+
+const pendingCommentScopes = new Set<string>()
 
 /** The prompt a structured send carries: image chips become `[Image #N]`, numbered by their
  *  attachment order in this message. */
@@ -95,9 +98,10 @@ export async function dispatchNativeChatStructuredComposerText(
     StructuredAgentSessionSendRequest,
     'alternate' | 'prepareAttachments' | 'onSettled' | 'replyCustody' | 'targetSelection'
   > & { interactionModeCommand?: string; onLaunchAbandoned?: () => void } = {},
-  onPending?: () => void
+  onPending?: () => void,
+  commentScope?: string
 ): Promise<Omit<StructuredAgentSessionCommandOutcome, 'handled'> & { revealsTranscript: boolean }> {
-  const prompt = nativeChatStructuredPrompt(draftText, attachments)
+  let prompt = nativeChatStructuredPrompt(draftText, attachments)
   const { interactionModeCommand, ...sendIntent } = intent
   if (!interactionModeCommand) {
     const pickedModeSkill =
@@ -111,6 +115,19 @@ export async function dispatchNativeChatStructuredComposerText(
     if (handled) {
       return { ...command, revealsTranscript: false }
     }
+  }
+  if (commentScope && pendingCommentScopes.has(commentScope)) {
+    return {
+      accepted: false,
+      error: translate('quickComments.sendPending', 'Wait for the current message to be accepted.'),
+      revealsTranscript: false
+    }
+  }
+  const comments = commentScope ? quickComments.prepare(commentScope, draftText) : undefined
+  const guardedScope = comments && comments.text !== draftText ? commentScope : undefined
+  if (comments) {
+    draftText = comments.text
+    prompt = nativeChatStructuredPrompt(draftText, attachments)
   }
   // The composer still owns its draft until admission, so refusal must precede the handoff.
   const body = structuredAgentSessionSendBody(
@@ -140,16 +157,29 @@ export async function dispatchNativeChatStructuredComposerText(
   }
   const request = { ...(skills.length > 0 ? { skills } : {}), ...sendIntent }
   const sendText = transport.preserveImageReferences ? draftText : prompt
-  const admission =
-    Object.keys(request).length > 0
-      ? transport.send(sendText, attachments, request)
-      : transport.send(sendText, attachments)
-  if (admission instanceof Promise) {
-    onPending?.()
+  if (guardedScope) {
+    pendingCommentScopes.add(guardedScope)
+  }
+  let accepted: boolean | 'queued'
+  try {
+    const admission =
+      Object.keys(request).length > 0
+        ? transport.send(sendText, attachments, request)
+        : transport.send(sendText, attachments)
+    if (admission instanceof Promise) {
+      onPending?.()
+    }
+    accepted = await admission
+    if (accepted !== false) {
+      comments?.acknowledge()
+    }
+  } finally {
+    if (guardedScope) {
+      pendingCommentScopes.delete(guardedScope)
+    }
   }
   const requiresSession =
     attachments.length > 0 || sendIntent.prepareAttachments !== undefined || skills.length > 0
-  const accepted = await admission
   return {
     accepted: accepted !== false,
     error:

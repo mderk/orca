@@ -41,6 +41,7 @@ export function MobileNativeChatRowOverlaysHost({
   linkOpenMode,
   rewind,
   rewindUnavailable = null,
+  onCommentQuote,
   children
 }: {
   conversation: MobileNativeChatConversation
@@ -51,6 +52,7 @@ export function MobileNativeChatRowOverlaysHost({
   /** The chat's "Rewind to here"; absent where it can't rewind. */
   rewind?: AgentSessionRewindSurface
   rewindUnavailable?: MobileNativeChatRewindUnavailable | null
+  onCommentQuote?: (quote: string) => void
   children?: React.ReactNode
 }): React.JSX.Element {
   const t = useMobileTranslation()
@@ -124,12 +126,13 @@ export function MobileNativeChatRowOverlaysHost({
         message={shown.actionsFor.message}
         rewindable={shown.actionsFor.rewindable}
         rewindUnavailableMessage={unavailableLine}
+        onQuote={onCommentQuote}
         onClose={close}
       />
     ) : shown?.link ? (
       <MobileLinkActionSheet url={shown.link} onClose={close} openInOrca={onOpenUrlInOrca} />
     ) : null
-  }, [shown, setShown, images, onOpenUrlInOrca, unavailableLine])
+  }, [shown, setShown, images, onOpenUrlInOrca, unavailableLine, onCommentQuote])
   return (
     <MobileNativeChatRowOverlaysContext.Provider value={overlays}>
       <MarkdownLinkHandlerContext.Provider value={openLink}>

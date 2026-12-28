@@ -304,7 +304,8 @@
     "loading": "Loading…",
     "listSeparator": ", ",
     "listAnd": "{{head}} and {{last}}",
-    "listOr": "{{head}} or {{last}}"
+    "listOr": "{{head}} or {{last}}",
+    "send": "Send"
   },
   "host": {
     "edit": {
@@ -4067,10 +4068,20 @@
       "sourceUnavailable": "Check that the chat has a saved conversation and review the agent's command and settings on the host, then try again."
     },
     "terminalSelection": {
-      "selectAll": "Select all"
+      "selectAll": "Select all",
+      "comment": "Comment"
     },
     "terminal": {
       "inputLabel": "Terminal input"
+    },
+    "quickComments": {
+      "commandsUseTerminal": "Run slash commands in the terminal.",
+      "reviewTerminalInput": "The request could not be confirmed. Check the terminal before trying again.",
+      "agentNotReady": "Switch to an idle agent with its prompt open.",
+      "promptTooLarge": "Shorten the prompt or comments before sending.",
+      "openTerminalPrompt": "Send with comments",
+      "terminalPromptTitle": "Prompt with comments",
+      "terminalPromptPlaceholder": "Write a prompt"
     }
   },
   "chat": {
@@ -5521,6 +5532,15 @@
       "remembered_one": "{{count}} thing remembered",
       "remembered_other": "{{count}} things remembered",
       "title": "What changed"
+    },
+    "quickComments": {
+      "pending": "Comments ({{count}})",
+      "waiting": "Comments can be sent when the host connects and earlier messages are delivered.",
+      "edit": "Edit comment",
+      "remove": "Remove comment",
+      "comment": "Comment",
+      "onPassage": "Comment on passage",
+      "selectPassage": "Select a passage"
     }
   },
   "sourceControl": {

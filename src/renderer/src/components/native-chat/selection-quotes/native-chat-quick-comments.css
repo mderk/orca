@@ -1,0 +1,5 @@
+:where(html.native-shell) [data-native-chat-root]::highlight(native-chat-comment),
+:where(html.web-shell) [data-native-chat-root] ::highlight(native-chat-comment) {
+  background-color: var(--chat-selection-surface);
+  color: var(--chat-selection-foreground, var(--chat-source-foreground));
+}
