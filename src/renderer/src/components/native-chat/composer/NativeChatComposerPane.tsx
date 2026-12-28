@@ -60,6 +60,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       onSwitchToTerminal,
       launchSeed,
       structuredTransport,
+      commentAttachment,
       steerHead,
       recallSource,
       inputOwnedByCard = false,
@@ -259,6 +260,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       optimisticSendOutcome,
       terminalTabId
     })
+    const hasComments = Boolean(commentAttachment && structuredTransport?.quickCommentScope)
     const { goalMode, ...submission } = useNativeChatComposerSubmit({
       agent,
       textareaRef,
@@ -271,6 +273,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       ...mentions.submitHold,
       sendPty,
       sendStructured,
+      hasComments,
       submitEmpty: launchPrompt?.onEmptySubmit,
       orcaCommands: pending || launchPrompt ? undefined : orcaCommands,
       setDraft,
@@ -280,6 +283,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
     const { sendHeld, ...sendButton } = nativeChatComposerSendState({
       agent,
       draft,
+      hasComments,
       messageDelivery: submission.messageDelivery,
       imageAttachments,
       pastedTextSaving: attachments.pastedTextSaving,
@@ -342,7 +346,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
       dismissPicker: picker.dismiss,
       interrupt: editSession?.cancel ?? (escapeStops ? interrupt : undefined),
       send: sendDraft,
-      hasAttachments: imageAttachments.length > 0,
+      hasAttachments: imageAttachments.length > 0 || (hasComments && !goalMode.active),
       ...(!editSession && steerHead ? { steerHead } : {}),
       chordSteersHead: sendButton.chordSteersHead,
       alternateSend: sendButton.alternateSend,
@@ -390,6 +394,7 @@ export const NativeChatComposerPane = forwardRef<ComposerHandle, C.NativeChatCom
             mentionFiles={mentions.listed}
             activeSuggestion={mentions.activeIndex ?? activeSuggestion}
             notices={up.notices}
+            commentAttachment={commentAttachment}
             numberImages={Boolean(structuredTransport)}
             attachmentEnvironmentId={structuredTransport?.runtimeEnvironmentId ?? undefined}
             terminalHost={structuredTransport ? undefined : imageOwner?.runtimeContext}

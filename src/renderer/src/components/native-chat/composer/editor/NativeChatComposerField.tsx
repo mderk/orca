@@ -44,6 +44,7 @@ export function NativeChatComposerField({
   activeSuggestion,
   notices,
   imageAttachments,
+  commentAttachment,
   numberImages = false,
   attachmentEnvironmentId,
   terminalHost,
@@ -105,6 +106,7 @@ export function NativeChatComposerField({
         : 0
   // Value the IME started from, and whether a programmatic clear was dropped on top of it.
   const compositionBaseRef = useRef('')
+  const hasAttachments = imageAttachments.length > 0 || Boolean(commentAttachment)
   const imageRow = useMemo(() => imageAttachments.map(({ id }) => id), [imageAttachments])
   const droppedDraftClearRef = useRef(false)
   // Remember the editor’s last draft because chip node views can flushSync a render before its onChange publishes.
@@ -282,11 +284,12 @@ export function NativeChatComposerField({
               <p className="px-1.5 pt-1 text-xs text-chat-foreground-faint">{placeholderHint}</p>
             ) : null}
             <NativeChatReplyStrip scopeKey={draftScopeKey} agent={agent} onDone={focusComposer} />
-            {imageAttachments.length > 0 ? (
+            {hasAttachments ? (
               <div
                 data-native-chat-composer-attachments=""
                 className="mb-2 flex w-full flex-wrap gap-2 px-1 pt-1.5"
               >
+                {commentAttachment}
                 {imageAttachments.map((attachment, index) => (
                   <NativeChatImageAttachmentPreview
                     key={attachment.id}
@@ -349,7 +352,7 @@ export function NativeChatComposerField({
                     : [
                         editSession
                           ? 'max-h-[calc(8lh+0.5rem)]'
-                          : imageAttachments.length > 0
+                          : hasAttachments
                             ? 'max-h-[min(clamp(calc(8lh+0.5rem),calc(50cqh-var(--spacing)*25),calc(20lh+0.5rem)),max(3rem,calc(60cqh-var(--spacing)*42.5)))]'
                             : 'max-h-[min(clamp(calc(8lh+0.5rem),calc(50cqh-var(--spacing)*25),calc(20lh+0.5rem)),max(3rem,calc(60cqh-var(--spacing)*25)))]',
                         'text-chat-foreground-strong placeholder:text-chat-foreground-faint [[data-native-chat-dock-fit~=composer]_[data-native-chat-dock]:has([data-native-chat-question-card])_&]:max-h-[calc(3lh+0.5rem)]'
@@ -359,7 +362,7 @@ export function NativeChatComposerField({
                   // short message stays short. A queued edit keeps its own height.
                   !launch &&
                     !editSession &&
-                    imageAttachments.length > 0 &&
+                    hasAttachments &&
                     '[[data-native-chat-dock-fit~=composer]_[data-native-chat-dock]:not(:has([data-native-chat-question-card]))_&]:max-h-[max(4.5rem,calc(3lh+0.5rem))]',
                   // A room's own hint is a reminder, not a status, so it reads paler than faint text.
                   showsIdleHint && '[&_p.is-editor-empty:only-child]:before:!text-chat-hint',
