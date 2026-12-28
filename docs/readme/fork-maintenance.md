@@ -18,7 +18,9 @@ Keep upstream sync changes on `fork/upstream-sync` and merge those into `integra
 
 ## Stable releases
 
-The workflow checks for a stable Orca release daily at 06:17 UTC when enabled. It proposes a merge into `integration` through a pull request. Review the diff and run checks before merging.
+The workflow checks for a stable Orca release daily at 06:17 UTC when enabled. It opens a pull request into `integration`, even when GitHub needs conflicts resolved. The candidate contains the new release with `.github/workflows` copied from the fork. Its parents are the previously installed upstream tag and the new upstream tag. The old tag must be an ancestor of `integration`. This lets Git compare the two releases while preserving changes made on the fork.
+
+The candidate is a release snapshot. Never install it directly. Review the three-way result with `integration` and use a merge commit to retain upstream ancestry. Review upstream workflow changes separately when adopting them.
 
 ## Enable the schedule
 
@@ -30,18 +32,9 @@ Run **Fork upstream sync → Run workflow** with preview checked. Once preview r
 
 ## Resolve a conflict or a refused merge
 
-Check the failed run's summary for the release tag. The integration branch stays at its current commit. GitHub may also refuse an update that changes workflow files when the built-in token lacks permission. Prepare the update in a fresh worktree or clean checkout using your usual repository credentials.
+For a conflicting PR, fetch the proposal branch named by the PR, switch to that branch in a clean worktree and merge `origin/integration` into it. Resolve conflicts there. Verify the resulting tree against the release tag and run the fork checks before pushing the resolution. Never force-push a proposal.
 
-```sh
-git fetch origin integration
-git fetch upstream tag vX.Y.Z
-git switch -c mderk/manual-sync/vX.Y.Z origin/integration
-git merge --no-ff vX.Y.Z
-```
-
-Replace `vX.Y.Z` with the release tag from the summary. If a shallow checkout cannot find a common ancestor, deepen the upstream history and retry. If Git reports conflicts, resolve them and finish the merge. Run `pnpm check:changed` before pushing the manual update branch. Open a pull request against `integration`. Keep source, workflow and build changes in review before running CI with release credentials.
-
-A prepared proposal branch can remain after a conflict or a failed pull request creation. Its name contains the input commits. A rerun verifies the branch instead of rewriting it. Remove stale proposal branches after reviewing them if they are no longer needed.
+If the job failed before creating a PR, inspect its summary. Verify the release tag, fork permissions and previous tag ancestry. A rerun accepts an existing candidate only when its tree and both parents match. If someone has already resolved it by hand, review that branch directly. Older proposals stay open until reviewed.
 
 ## Build and update the apps
 
