@@ -77,7 +77,10 @@ export function useTerminalQuickCommentPaste({
     }
   }, [show])
 
-  const paste = async (submit: boolean, stillQueued?: () => boolean): Promise<void> => {
+  const paste = async (
+    shouldSubmit?: () => boolean,
+    stillQueued?: () => boolean
+  ): Promise<void> => {
     const ptyId = getPtyId()
     if (
       !sessionId ||
@@ -142,7 +145,7 @@ export function useTerminalQuickCommentPaste({
             ptyId,
             sessionId,
             getCurrent,
-            submit,
+            shouldSubmit,
             draft: draft.text,
             unchanged: () => {
               const current = readCommentPrompt(pane.terminal)
@@ -158,7 +161,7 @@ export function useTerminalQuickCommentPaste({
         if (attempted) {
           receipts.track({
             delivery: attempted,
-            submitted: submit,
+            submitted: shouldSubmit?.() === true && result === 'pasted',
             items: receipts.fresh,
             reset: () => prepared.pending(false),
             acknowledge: prepared.acknowledge
@@ -168,7 +171,7 @@ export function useTerminalQuickCommentPaste({
           }
         }
         setPasteStatus(result)
-        if (result === 'refused' && submit) {
+        if (result === 'refused' && shouldSubmit) {
           toast.error(
             t(
               'components.terminal.quickComments.refused',
@@ -197,7 +200,7 @@ export function useTerminalQuickCommentPaste({
       !status.restoredUnconfirmed,
     () => pasteAttempts.has(scope),
     !receipts.fresh.length || prompt.trimStart().startsWith('/'),
-    (stillQueued) => paste(true, stillQueued)
+    paste
   )
 
   const copy = async (): Promise<void> => {
@@ -221,8 +224,8 @@ export function useTerminalQuickCommentPaste({
     pasteStatus,
     onCheck: receipts.check,
     canPaste: !!sessionId && !!status && !status.restoredUnconfirmed,
-    onPaste: () => void paste(false),
-    onSubmit: () => void paste(true),
+    onPaste: () => void paste(),
+    onSubmit: () => void paste(() => true),
     onCopy: () => void copy(),
     onReset: () => {
       receipts.reset()

@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent } from 'react'
+import { useEffect, useEffectEvent, useRef } from 'react'
 import type { Terminal } from '@xterm/xterm'
 import {
   detectTerminalComposerDraft,
@@ -36,8 +36,9 @@ export function useTerminalCommentEnter(
   enabled: boolean,
   inFlight: () => boolean,
   pending: boolean,
-  submit: (stillQueued?: () => boolean) => Promise<void>
+  paste: (shouldSubmit: () => boolean, stillQueued?: () => boolean) => Promise<void>
 ): void {
+  const submitRequested = useRef(false)
   const intercept = useEffectEvent((event?: KeyboardEvent, stillQueued?: () => boolean) => {
     const { terminal } = pane
     if (
@@ -56,12 +57,24 @@ export function useTerminalCommentEnter(
       return undefined
     }
     const busy = inFlight()
-    if (!busy && (pending || !readCommentPrompt(terminal))) {
+    const draft = busy || pending ? null : readCommentPrompt(terminal)
+    if (!busy && !draft && !(pending && event?.repeat)) {
       return undefined
     }
     event?.preventDefault()
     event?.stopImmediatePropagation()
-    return busy || event?.repeat ? Promise.resolve() : submit(stillQueued)
+    if (event?.repeat) {
+      return Promise.resolve()
+    }
+    if (busy) {
+      // Remember a second physical Enter while the first is still pasting.
+      if (event) {
+        submitRequested.current = true
+      }
+      return Promise.resolve()
+    }
+    submitRequested.current = !!stillQueued || !!draft?.text.trim()
+    return paste(() => submitRequested.current, stillQueued)
   })
   useEffect(() => {
     if (!enabled) {
