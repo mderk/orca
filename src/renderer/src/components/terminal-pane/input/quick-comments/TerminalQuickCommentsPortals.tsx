@@ -1,4 +1,5 @@
 import {
+  Fragment,
   useCallback,
   useEffect,
   useRef,
@@ -144,10 +145,10 @@ function TerminalQuickComments({
     pane,
     scope,
     show,
-    capture: capture && !showReview,
+    capture,
     closeReview: () => setShowReview(false)
   })
-  const editorOpen = !!editing.editor || showReview
+  const editorOpen = !!editing.editor || (showReview && comments.length > 0)
   const { waitingForHistory, ...delivery } = useTerminalQuickCommentPaste({
     pane,
     tabId,
@@ -190,23 +191,34 @@ function TerminalQuickComments({
           return null
         }
         return (
-          <Tooltip key={comment.id}>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                className="absolute left-0 z-20 w-2 justify-start"
-                style={{ top: position.top, height: position.height }}
-                aria-label={comment.body}
-                onClick={() => editing.editComment(comment.id)}
-              >
-                <span className="h-full w-1 rounded-full bg-primary" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent side="right" className="max-w-64 break-words">
-              {comment.body}
-            </TooltipContent>
-          </Tooltip>
+          <Fragment key={comment.id}>
+            <span
+              aria-hidden="true"
+              className="pointer-events-none absolute z-20 h-0.5 rounded-full bg-theme-accent"
+              style={{
+                left: position.x,
+                width: position.width,
+                top: position.top + position.height - 2
+              }}
+            />
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  className="absolute left-0 z-20 w-2 justify-start"
+                  style={{ top: position.top, height: position.height }}
+                  aria-label={comment.body}
+                  onClick={() => editing.editComment(comment.id)}
+                >
+                  <span className="h-full w-1 rounded-full bg-theme-accent" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="right" className="max-w-64 break-words">
+                {comment.body}
+              </TooltipContent>
+            </Tooltip>
+          </Fragment>
         )
       })}
       {editor ? (
@@ -216,7 +228,6 @@ function TerminalQuickComments({
           style={editorStyle}
           onChange={editing.updateBody}
           onClose={editing.closeEditor}
-          onCancel={editing.cancelEditor}
         />
       ) : null}
       {!editor && (comments.length || waitingForHistory) ? (
@@ -225,7 +236,13 @@ function TerminalQuickComments({
           setOpen={setShowReview}
           comments={comments}
           onEdit={editing.editComment}
-          onRemove={editing.removeComment}
+          onRemove={(id) => {
+            if (comments.length === 1) {
+              setShowReview(false)
+              pane.terminal.focus()
+            }
+            editing.removeComment(id)
+          }}
           pending={waitingForHistory}
           shouldKeepFocus={() => {
             const keepFocus = keepTerminalFocus.current || editing.isEditing() || !show
