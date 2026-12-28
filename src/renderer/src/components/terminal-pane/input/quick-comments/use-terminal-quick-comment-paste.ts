@@ -2,6 +2,7 @@ import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useSta
 import { toast } from 'sonner'
 import { useTranslate } from '@/i18n/use-translate'
 import { readTerminalComposerDraft } from '../../chat/terminal-composer-draft-read'
+import { subscribeToTerminalUserInput } from '../terminal-user-input-signal'
 import { hasPendingTerminalImeComposition } from '../ime/terminal-ime-composition-route'
 import { quickComments } from '#shared/quick-comments'
 import { makePaneKey } from '#shared/workspace-layout/stable-pane-id'
@@ -37,6 +38,20 @@ async function runPasteAttempt(
   }
 }
 
+type TerminalCommentPasteOptions = {
+  pane: ManagedPane
+  tabId: string
+  worktreeId: string
+  scope: string
+  sessionId: string | null
+  hasComments: boolean
+  status: { updatedAt: number; state: string; restoredUnconfirmed?: boolean } | undefined
+  show: boolean
+  getPtyId: () => string | null
+  onAcknowledged: () => void
+  onPasted: () => void
+}
+
 export function useTerminalQuickCommentPaste({
   pane,
   tabId,
@@ -49,19 +64,7 @@ export function useTerminalQuickCommentPaste({
   getPtyId,
   onAcknowledged,
   onPasted
-}: {
-  pane: ManagedPane
-  tabId: string
-  worktreeId: string
-  scope: string
-  sessionId: string | null
-  hasComments: boolean
-  status: { updatedAt: number; state: string; restoredUnconfirmed?: boolean } | undefined
-  show: boolean
-  getPtyId: () => string | null
-  onAcknowledged: () => void
-  onPasted: () => void
-}) {
+}: TerminalCommentPasteOptions) {
   const t = useTranslate()
   const [prompt, setPrompt] = useState('')
   const [pasting, setPasting] = useState(false)
@@ -114,6 +117,17 @@ export function useTerminalQuickCommentPaste({
     ) {
       return
     }
+    const draft = readTerminalComposerDraft(pane.terminal)
+    if (draft === null || (submit && draft !== '')) {
+      setPasteStatus(null)
+      toast.info(
+        t(
+          'components.terminal.quickComments.promptRequired',
+          'Return to the agent’s empty prompt and press Enter. Your comments are saved.'
+        )
+      )
+      return
+    }
     const prepared = quickComments.prepare(scope, prompt)
     if (!prepared.text.trim()) {
       return
@@ -122,9 +136,11 @@ export function useTerminalQuickCommentPaste({
     setPasting(true)
     setPasteStatus(null)
     let interrupted = false
-    const input = pane.terminal.onData(() => {
+    const interrupt = (): void => {
       interrupted = true
-    })
+    }
+    const input =
+      subscribeToTerminalUserInput(pane.terminal, interrupt) ?? pane.terminal.onData(interrupt)
     const getCurrent = (): boolean => {
       const state = useAppStore.getState()
       const current = state.agentStatusByPaneKey.get(paneKey)

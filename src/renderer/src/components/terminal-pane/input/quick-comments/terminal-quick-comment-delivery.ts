@@ -1,3 +1,4 @@
+import { parseOrcaSessionAddress } from '#shared/agent-session/identity/orca-session-address'
 import { getUtf8ByteLength } from '#shared/text/utf8-byte-limits'
 import { pasteIngestMachine } from '@/lib/agent-session/messaging/terminal/active-agent-note-send-delivery'
 import {
@@ -40,7 +41,7 @@ export async function resolveTerminalCommentSession(
       { paneKey: toHostSessionPaneKey(paneKey), worktreeId },
       { timeoutMs: PASTE_TIMEOUT }
     )
-    return result.orcaSessionId
+    return parseOrcaSessionAddress(result.orcaSessionId)
   } catch {
     return null
   }
