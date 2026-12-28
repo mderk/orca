@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
-import { Check, Mic } from 'lucide-react'
+import { Check } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { useTranslate } from '@/i18n/use-translate'
 import type { ManagedPane } from '@/lib/pane-manager/pane-manager-types'
-import { useAppStoreKey } from '@/store/use-app-store-keys'
-import { dispatchDictationControl } from '@/components/dictation/dictation-control-events'
+import { cn } from '@/lib/class-names'
+import { MENU_SURFACE_CLASS } from '@/components/ui/menu-surface'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { NativeChatDictationButton } from '@/components/native-chat/composer/controls/NativeChatDictationButton'
+import { useNativeChatDictation } from '@/components/native-chat/composer/editor/use-native-chat-dictation'
 import { quickComments } from '#shared/quick-comments'
 import {
   useTerminalCommentPositions,
@@ -190,11 +193,16 @@ export function TerminalQuickCommentEditor({
   onCancel: () => void
 }): React.JSX.Element {
   const t = useTranslate()
-  const voiceEnabled = useAppStoreKey('settings', (settings) => settings?.voice?.enabled === true)
+  const dictation = useNativeChatDictation(field, false)
+  const done = t('components.terminal.quickComments.done', 'Done')
   const editorLabel = t('components.terminal.quickComments.editor', 'Comment on selected text')
   return (
     <form
-      className={`absolute z-30 flex w-80 max-w-[calc(100%-1rem)] flex-col gap-1 rounded-md border border-floating-border bg-popover px-2 py-1.5 text-popover-foreground shadow-floating ${style ? '' : 'right-2 bottom-10'}`}
+      className={cn(
+        MENU_SURFACE_CLASS,
+        'absolute z-30 flex w-80 max-w-[calc(100%-1rem)] flex-col gap-1',
+        !style && 'right-2 bottom-10'
+      )}
       style={style}
       onBlur={(event) => {
         if (
@@ -243,7 +251,7 @@ export function TerminalQuickCommentEditor({
               event.preventDefault()
               event.stopPropagation()
               onCancel()
-            } else if (event.key === 'Enter' && !event.shiftKey) {
+            } else if (event.key === 'Enter' && !event.shiftKey && !dictation.isDictating) {
               event.preventDefault()
               event.stopPropagation()
               onClose(true)
@@ -251,27 +259,25 @@ export function TerminalQuickCommentEditor({
           }}
         />
 
-        {voiceEnabled ? (
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            type="button"
-            aria-label={t('components.terminal.quickComments.dictate', 'Dictate comment')}
-            onClick={() => {
-              field.current?.focus({ preventScroll: true })
-              dispatchDictationControl('toggle')
-            }}
-          >
-            <Mic />
-          </Button>
+        {!dictation.dictationDisabled ? (
+          <NativeChatDictationButton
+            compact
+            disabled={dictation.dictationDisabled}
+            isDictating={dictation.isDictating}
+            isHoldMode={dictation.isDictationHoldMode}
+            onToggle={dictation.toggleDictation}
+            onHoldStart={dictation.startHoldDictation}
+            onHoldEnd={dictation.stopHoldDictation}
+          />
         ) : null}
-        <Button
-          type="submit"
-          size="icon-xs"
-          aria-label={t('components.terminal.quickComments.done', 'Done')}
-        >
-          <Check />
-        </Button>
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button type="submit" size="icon-xs" aria-label={done} disabled={dictation.isDictating}>
+              <Check />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>{done}</TooltipContent>
+        </Tooltip>
       </div>
     </form>
   )
