@@ -240,7 +240,7 @@ export function NativeChatCommentMarks({
         variant="chat-ghost"
         size="icon-xs"
         data-native-chat-comment-mark=""
-        className="absolute right-full size-4 -translate-y-1/2 text-chat-unread"
+        className="absolute right-full size-4 -translate-y-1/2"
         style={{ top }}
         aria-label={
           shared
@@ -256,7 +256,7 @@ export function NativeChatCommentMarks({
           }
         }}
       >
-        <MessageSquare className="size-3.5" />
+        <MessageSquare className="size-3.5 text-chat-unread" />
       </Button>,
       host,
       id
