@@ -1,4 +1,5 @@
 import { parseOrcaSessionAddress } from '#shared/agent-session/identity/orca-session-address'
+import { isHeldAgentPromptDraft } from '#shared/agent-launch/startup/agent-prompt-injection'
 import { getUtf8ByteLength } from '#shared/text/utf8-byte-limits'
 import { pasteIngestMachine } from '@/lib/agent-session/messaging/terminal/active-agent-note-send-delivery'
 import {
@@ -58,14 +59,13 @@ type TerminalCommentTarget = {
   ptyId: string
   sessionId: string
   getCurrent: () => boolean
-  shouldSubmit?: () => boolean
   draft: string
   unchanged: () => boolean
 }
 
 export type TerminalCommentDelivery = {
-  text: string
-  previousPrompt: string | null
+  attachment: string
+  previousMatches: number
   runtime: RuntimeClientTarget
   sessionId: string
 }
@@ -74,11 +74,11 @@ function normalizePrompt(text: string): string {
   return text.replace(/\r\n?/g, '\n').trim()
 }
 
-async function latestUserPrompt(
+async function readUserPrompts(
   runtime: RuntimeClientTarget,
   sessionId: string,
   background: boolean
-): Promise<string | null> {
+): Promise<string[]> {
   const result = await callRuntimeRpc<AgentReadResult>(
     runtime,
     'agent.read',
@@ -88,38 +88,46 @@ async function latestUserPrompt(
   if (result.kind !== 'terminal' || result.orcaSessionId !== sessionId) {
     throw new Error('terminal_conversation_changed')
   }
-  for (const entry of result.entries.toReversed()) {
-    if (entry.kind === 'message' && entry.role === 'user') {
-      return entry.shortened ? null : normalizePrompt(entry.text)
-    }
-  }
-  return null
+  return result.entries.flatMap((entry) =>
+    entry.kind === 'message' && entry.role === 'user' && !entry.shortened
+      ? [normalizePrompt(entry.text)]
+      : []
+  )
+}
+
+// agent.read has no message IDs. Count complete comment blocks so old copies cannot acknowledge a retry.
+function countMatches(prompts: readonly string[], attachment: string): number {
+  return prompts.filter((prompt) => `\n${prompt}\n`.includes(`\n${attachment}\n`)).length
 }
 
 export async function verifyTerminalCommentDelivery(
   deliveries: readonly TerminalCommentDelivery[]
-): Promise<TerminalCommentDelivery | undefined> {
+): Promise<TerminalCommentDelivery[]> {
   const latest = deliveries.at(-1)
   if (!latest) {
-    return undefined
+    return []
   }
-  const prompt = await latestUserPrompt(latest.runtime, latest.sessionId, true)
-  return deliveries.findLast(
+  const prompts = await readUserPrompts(latest.runtime, latest.sessionId, true)
+  return deliveries.filter(
     (delivery) =>
       delivery.sessionId === latest.sessionId &&
-      delivery.previousPrompt !== delivery.text &&
-      prompt === delivery.text
+      countMatches(prompts, delivery.attachment) > delivery.previousMatches
   )
 }
 
-export async function pasteQuickCommentsToTerminal(
+export type TerminalCommentResult =
+  | { status: 'submitted' | 'unknown'; delivery: TerminalCommentDelivery }
+  | { status: 'incomplete' | 'refused' }
+
+export async function sendQuickCommentsToTerminal(
   target: TerminalCommentTarget,
   text: string,
-  onAttempt: (delivery: TerminalCommentDelivery | null) => void
-): Promise<'pasted' | 'refused' | 'unknown'> {
+  comments: string
+): Promise<TerminalCommentResult> {
   const normalized = normalizePrompt(stripTerminalControl(text))
-  if (!normalized || normalized.startsWith('/')) {
-    return 'refused'
+  const attachment = normalizePrompt(stripTerminalControl(comments))
+  if (!attachment || !normalized || normalized.startsWith('/')) {
+    return { status: 'refused' }
   }
   const remote = parseRemoteRuntimePtyId(target.ptyId)
   const runtime = runtimeTargetForOwnerEnvironment(
@@ -132,6 +140,7 @@ export async function pasteQuickCommentsToTerminal(
     }
   }
   let attempted = false
+  let submitting: TerminalCommentDelivery | undefined
   try {
     assertCurrent()
     if (
@@ -140,7 +149,7 @@ export async function pasteQuickCommentsToTerminal(
         target.ptyId
       )
     ) {
-      return 'refused'
+      return { status: 'refused' }
     }
     const terminal = await findActiveRuntimeTerminal(
       runtime,
@@ -152,33 +161,78 @@ export async function pasteQuickCommentsToTerminal(
       !terminal ||
       (remote ? terminal.handle !== remote.handle : terminal.ptyId !== target.ptyId)
     ) {
-      return 'refused'
+      return { status: 'refused' }
     }
-    const previousPrompt = await latestUserPrompt(runtime, target.sessionId, false)
+    const previousMatches = countMatches(
+      await readUserPrompts(runtime, target.sessionId, false),
+      attachment
+    )
     // Codex can be running at its prompt without a title status. Use the same gate as Add to chat.
     const readiness = await getTerminalAgentSendReadiness(runtime, terminal.handle, {
       allowLegacyFallback: false
     })
     if (readiness.status !== 'sendable') {
-      return 'refused'
+      return { status: 'refused' }
     }
     const owner = await resolveTerminalCommentSession(
       target.worktreeId,
       makePaneKey(target.tabId, target.leafId)
     )
     if (owner !== target.sessionId) {
-      return 'refused'
+      return { status: 'refused' }
     }
     assertCurrent()
     // The user's draft is already in the TUI. Paste only the new text at its end.
     const addition = target.draft ? `\n\n${normalized}` : normalized
     const payload = wrapTerminalBracketedPasteText(addition)
-    const { send } = await callRuntimeRpc(
+    const delivery = { attachment, previousMatches, runtime, sessionId: target.sessionId }
+    // A previous paste may have landed even though its guarded Enter was refused.
+    const alreadyPresent =
+      isHeldAgentPromptDraft(target.draft, normalized, 0) ||
+      countMatches([target.draft], normalized) > 0
+    if (!alreadyPresent) {
+      const { send } = await callRuntimeRpc(
+        runtime,
+        'terminal.send',
+        {
+          terminal: terminal.handle,
+          text: payload,
+          requireAgentStatus: 'sendable',
+          client: { id: 'orca-desktop', type: 'desktop' }
+        },
+        {
+          timeoutMs: PASTE_TIMEOUT,
+          beforeSend: () => {
+            assertCurrent()
+            if (!target.unchanged()) {
+              throw new Error('terminal_input_changed')
+            }
+            attempted = true
+          }
+        }
+      )
+      if (send.accepted !== true) {
+        return { status: 'refused' }
+      }
+      await waitForAgentPasteEnterDelay(
+        resolvePasteIngestHostPlatform(pasteIngestMachine(runtime, terminal)),
+        getUtf8ByteLength(payload)
+      )
+    }
+    assertCurrent()
+    const currentOwner = await resolveTerminalCommentSession(
+      target.worktreeId,
+      makePaneKey(target.tabId, target.leafId)
+    )
+    if (currentOwner !== target.sessionId) {
+      return { status: 'incomplete' }
+    }
+    const result = await callRuntimeRpc(
       runtime,
       'terminal.send',
       {
         terminal: terminal.handle,
-        text: payload,
+        enter: true,
         requireAgentStatus: 'sendable',
         client: { id: 'orca-desktop', type: 'desktop' }
       },
@@ -186,56 +240,20 @@ export async function pasteQuickCommentsToTerminal(
         timeoutMs: PASTE_TIMEOUT,
         beforeSend: () => {
           assertCurrent()
-          if (!target.unchanged()) {
+          if (alreadyPresent && !target.unchanged()) {
             throw new Error('terminal_input_changed')
           }
-          attempted = true
-          onAttempt({
-            text: target.draft + addition,
-            previousPrompt,
-            runtime,
-            sessionId: target.sessionId
-          })
+          submitting = delivery
         }
       }
     )
-    if (send.accepted !== true) {
-      onAttempt(null)
-      return 'refused'
+    if (!result.send.accepted) {
+      return { status: 'incomplete' }
     }
-    if (target.shouldSubmit) {
-      await waitForAgentPasteEnterDelay(
-        resolvePasteIngestHostPlatform(pasteIngestMachine(runtime, terminal)),
-        getUtf8ByteLength(payload)
-      )
-      if (!target.shouldSubmit()) {
-        return 'pasted'
-      }
-      assertCurrent()
-      const currentOwner = await resolveTerminalCommentSession(
-        target.worktreeId,
-        makePaneKey(target.tabId, target.leafId)
-      )
-      if (currentOwner !== target.sessionId) {
-        return 'unknown'
-      }
-      const result = await callRuntimeRpc(
-        runtime,
-        'terminal.send',
-        {
-          terminal: terminal.handle,
-          enter: true,
-          requireAgentStatus: 'sendable',
-          client: { id: 'orca-desktop', type: 'desktop' }
-        },
-        { timeoutMs: PASTE_TIMEOUT, beforeSend: assertCurrent }
-      )
-      if (!result.send.accepted) {
-        return 'unknown'
-      }
-    }
-    return 'pasted'
+    return { status: 'submitted', delivery }
   } catch {
-    return attempted ? 'unknown' : 'refused'
+    return submitting
+      ? { status: 'unknown', delivery: submitting }
+      : { status: attempted ? 'incomplete' : 'refused' }
   }
 }
