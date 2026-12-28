@@ -1,4 +1,5 @@
 import { useContext } from 'react'
+import { NativeChatCommentMarks } from './selection-quotes/NativeChatCommentMarks'
 import { useStructuredChatQuickComments } from './selection-quotes/NativeChatQuickComments'
 import { useNativeChatStructuredSessionController } from './use-native-chat-structured-session-controller'
 import { useBotLinkPrompt } from '@/lib/agent-session/open/bot-link-item-target'
@@ -270,7 +271,12 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
   return (
     <NativeChatAntigravityAuthProvider target={install.antigravityAuth}>
       <NativeChatSlackMirrorContext.Provider value={slackMirror}>
-        <NativeChatSurface surface={surface} working={controller.isWorking} className="relative">
+        <NativeChatSurface
+          surface={surface}
+          working={controller.isWorking}
+          className="relative"
+          data-native-chat-comment-margin={review.scope && review.attached ? '' : undefined}
+        >
           <NativeChatSubagentSheetLayer {...subagents.layer}>
             {nativeChatPaneHeader(
               activeProps,
@@ -412,6 +418,13 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
               />
             </NativeChatUsageLimitActionsProvider>
           </NativeChatSubagentSheetLayer>
+          {review.scope && review.attached && props.isVisible && (
+            <NativeChatCommentMarks
+              key={review.scope}
+              rootRef={surface.rootRef}
+              {...review.marks}
+            />
+          )}
           {review.editor}
           {handOff.dialog}
           <NativeChatRewindDialogHost controller={controller.rewind.dialogController} />
