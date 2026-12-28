@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { MessageSquare, X } from 'lucide-react'
+import { MessageSquare, Trash2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -49,7 +49,10 @@ export function TerminalQuickCommentsReview({
   shouldKeepFocus
 }: Props): React.JSX.Element {
   const t = useTranslate()
-  const remove = t('components.terminal.quickComments.remove', 'Remove comment')
+  const title = t('components.terminal.quickComments.count', 'Comments ({{count}})', {
+    count: comments.length
+  })
+  const close = t('common.close', 'Close')
   const [checking, setChecking] = useState(false)
   const [checked, setChecked] = useState(false)
   const slash = prompt.trimStart().startsWith('/')
@@ -57,14 +60,7 @@ export function TerminalQuickCommentsReview({
     <div className="absolute right-2 bottom-2 z-20 flex rounded-md bg-popover shadow-floating">
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <Button
-            type="button"
-            size="xs"
-            variant="outline"
-            aria-label={t('components.terminal.quickComments.count', 'Comments ({{count}})', {
-              count: comments.length
-            })}
-          >
+          <Button type="button" size="xs" variant="outline" aria-label={title}>
             <MessageSquare />
             {comments.length}
           </Button>
@@ -81,36 +77,24 @@ export function TerminalQuickCommentsReview({
           }}
         >
           <div className="grid gap-2 p-2">
-            <ul className="scrollbar-sleek grid max-h-44 gap-1 overflow-y-auto">
-              {comments.map((comment) => (
-                <li key={comment.id} className="flex items-center gap-1">
-                  <button
+            <div className="flex items-center justify-between pl-1.5">
+              <h3 className="text-sm font-medium">{title}</h3>
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
                     type="button"
-                    className="grid min-w-0 flex-1 rounded-md p-1.5 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
-                    onClick={() => onEdit(comment.id)}
+                    size="icon-xs"
+                    variant="ghost"
+                    aria-label={close}
+                    onClick={() => setOpen(false)}
                   >
-                    <span className="truncate font-mono text-xs text-muted-foreground">
-                      {comment.quote}
-                    </span>
-                    <span className="truncate text-sm">{comment.body}</span>
-                  </button>
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        variant="ghost-muted-destructive"
-                        size="icon-sm"
-                        type="button"
-                        aria-label={remove}
-                        onClick={() => onRemove(comment.id)}
-                      >
-                        <X />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>{remove}</TooltipContent>
-                  </Tooltip>
-                </li>
-              ))}
-            </ul>
+                    <X />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>{close}</TooltipContent>
+              </Tooltip>
+            </div>
+            <CommentList comments={comments} onEdit={onEdit} onRemove={onRemove} />
             {pending ? (
               <>
                 <p className="text-xs text-muted-foreground" role="status">
@@ -267,5 +251,46 @@ function CommentPrompt({
       aria-label={t('components.terminal.quickComments.prompt', 'Next prompt')}
       placeholder={t('components.terminal.quickComments.promptPlaceholder', 'Optional next prompt')}
     />
+  )
+}
+
+function CommentList({
+  comments,
+  onEdit,
+  onRemove
+}: Pick<Props, 'comments' | 'onEdit' | 'onRemove'>): React.JSX.Element {
+  const t = useTranslate()
+  const remove = t('components.terminal.quickComments.remove', 'Remove comment')
+  return (
+    <ul className="scrollbar-sleek grid max-h-44 gap-1 overflow-y-auto">
+      {comments.map((comment) => (
+        <li key={comment.id} className="flex items-center gap-1">
+          <button
+            type="button"
+            className="grid min-w-0 flex-1 rounded-md p-1.5 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+            onClick={() => onEdit(comment.id)}
+          >
+            <span className="truncate font-mono text-xs text-muted-foreground">
+              {comment.quote}
+            </span>
+            <span className="truncate text-sm">{comment.body}</span>
+          </button>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button
+                variant="ghost-muted-destructive"
+                size="icon-sm"
+                type="button"
+                aria-label={remove}
+                onClick={() => onRemove(comment.id)}
+              >
+                <Trash2 />
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{remove}</TooltipContent>
+          </Tooltip>
+        </li>
+      ))}
+    </ul>
   )
 }

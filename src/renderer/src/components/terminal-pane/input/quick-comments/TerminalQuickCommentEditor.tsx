@@ -10,8 +10,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { NativeChatDictationButton } from '@/components/native-chat/composer/controls/NativeChatDictationButton'
 import { useNativeChatDictation } from '@/components/native-chat/composer/editor/use-native-chat-dictation'
 import { quickComments } from '#shared/quick-comments'
+import { useTerminalCommentPositions } from './use-terminal-comment-positions'
 import {
-  useTerminalCommentPositions,
   useTerminalCommentSelection,
   type TerminalCommentAnchor
 } from './terminal-quick-comment-anchor'
@@ -20,7 +20,6 @@ type Editor = {
   id: string | null
   quote: string
   body: string
-  original: string | null
   anchor: TerminalCommentAnchor | undefined
 }
 
@@ -78,7 +77,7 @@ export function useTerminalCommentEditing({
   useTerminalCommentSelection(pane, show && capture, (quote, anchor) => {
     closeReview()
     replaceAnchor(DRAFT_ANCHOR, anchor)
-    replaceEditor({ id: null, quote, body: '', original: null, anchor })
+    replaceEditor({ id: null, quote, body: '', anchor })
     editorField.current?.focus({ preventScroll: true })
   })
 
@@ -117,25 +116,12 @@ export function useTerminalCommentEditing({
     }
     replaceEditor({ ...current, id, body })
   }
-  const cancelEditor = (): void => {
-    const current = editorRef.current
-    if (current?.id) {
-      if (current.original === null) {
-        quickComments.remove(scope, current.id)
-        replaceAnchor(current.id)
-      } else {
-        quickComments.edit(scope, current.id, current.original)
-      }
-    }
-    closeEditor(true)
-  }
   const editComment = (id: string): void => {
     const comment = quickComments.list(scope).find((candidate) => candidate.id === id)
     if (comment) {
       closeReview()
       replaceEditor({
         ...comment,
-        original: comment.body,
         anchor: anchorsRef.current.get(id)
       })
     }
@@ -170,7 +156,6 @@ export function useTerminalCommentEditing({
     isEditing: () => editorRef.current !== null,
     closeEditor,
     updateBody,
-    cancelEditor,
     editComment,
     removeComment,
     pruneAnchors
@@ -182,15 +167,13 @@ export function TerminalQuickCommentEditor({
   field,
   style,
   onChange,
-  onClose,
-  onCancel
+  onClose
 }: {
   editor: Editor
   field: RefObject<HTMLTextAreaElement | null>
   style?: CSSProperties
   onChange: (body: string) => void
   onClose: (focusTerminal: boolean) => void
-  onCancel: () => void
 }): React.JSX.Element {
   const t = useTranslate()
   const dictation = useNativeChatDictation(field, false)
@@ -250,7 +233,7 @@ export function TerminalQuickCommentEditor({
             if (event.key === 'Escape') {
               event.preventDefault()
               event.stopPropagation()
-              onCancel()
+              onClose(true)
             } else if (event.key === 'Enter' && !event.shiftKey && !dictation.isDictating) {
               event.preventDefault()
               event.stopPropagation()
