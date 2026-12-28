@@ -27268,16 +27268,15 @@
         "count": "Comments ({{count}})",
         "unknown": "Check the terminal. The paste may have completed.",
         "submitted": "Waiting for the prompt to appear in the agent history.",
-        "pasted": "Review the prompt in the terminal and press Enter there. Comments stay here until the prompt appears in the agent history.",
         "unconfirmed": "The submitted prompt has yet to be verified.",
-        "allowPaste": "Allow another paste",
+        "reattach": "Attach again",
         "check": "Check history",
         "prompt": "Next prompt",
         "promptPlaceholder": "Optional next prompt",
         "slash": "Use slash commands from the terminal.",
         "promptRequired": "Return to the agent, move the cursor to the end of the prompt and press Enter. Your comments are saved.",
         "refused": "Could not verify an active agent input. Comments were kept.",
-        "paste": "Paste prompt with comments"
+        "send": "Send with comments"
       }
     },
     "crash": {

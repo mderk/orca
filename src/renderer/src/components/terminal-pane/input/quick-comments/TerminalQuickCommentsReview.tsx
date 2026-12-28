@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { MessageSquare } from 'lucide-react'
+import type { TerminalCommentResult } from './terminal-quick-comment-delivery'
+import { MessageSquare, Paperclip } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { CommentReview } from '@/components/quick-comments/CommentReview'
@@ -23,13 +24,12 @@ type Props = {
   pasting: boolean
   pendingItems: ReadonlySet<QuickComment>
   pending: boolean
-  submitted: boolean
-  pasteStatus: 'pasted' | 'refused' | 'unknown' | null
+  attachmentTop?: number
+  pasteStatus: TerminalCommentResult['status'] | null
   onCheck: () => Promise<void>
   canPaste: boolean
   onCopy: () => void
   onSubmit: () => void
-  onPaste: () => void
   onReset: () => void
   shouldKeepFocus: () => boolean
 }
@@ -49,13 +49,12 @@ export function TerminalQuickCommentsReview({
   pasting,
   pending,
   pendingItems,
-  submitted,
+  attachmentTop,
   pasteStatus,
   onCheck,
   canPaste,
   onCopy,
   onSubmit,
-  onPaste,
   onReset,
   shouldKeepFocus
 }: Props): React.JSX.Element {
@@ -67,7 +66,14 @@ export function TerminalQuickCommentsReview({
   const [checked, setChecked] = useState(false)
   const slash = prompt.trimStart().startsWith('/')
   return (
-    <div className="absolute right-2 bottom-2 z-20 flex rounded-md bg-popover shadow-floating">
+    <div
+      className="absolute right-3 z-20 flex rounded-md bg-popover shadow-floating"
+      style={
+        attachmentTop === undefined
+          ? { bottom: 8 }
+          : { top: attachmentTop, transform: 'translateY(-50%)' }
+      }
+    >
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
@@ -77,6 +83,7 @@ export function TerminalQuickCommentsReview({
             aria-label={comments.length ? title : t('quickComments.title', 'Quick Comments')}
           >
             <MessageSquare />
+            {comments.length > pendingItems.size ? <Paperclip /> : null}
             {comments.length || null}
           </Button>
         </PopoverTrigger>
@@ -111,15 +118,10 @@ export function TerminalQuickCommentsReview({
                           'components.terminal.quickComments.unknown',
                           'Check the terminal. The paste may have completed.'
                         )
-                      : submitted
-                        ? t(
-                            'components.terminal.quickComments.submitted',
-                            'Waiting for the prompt to appear in the agent history.'
-                          )
-                        : t(
-                            'components.terminal.quickComments.pasted',
-                            'Review the prompt in the terminal and press Enter there. Comments stay here until the prompt appears in the agent history.'
-                          )}
+                      : t(
+                          'components.terminal.quickComments.submitted',
+                          'Waiting for the prompt to appear in the agent history.'
+                        )}
                   </p>
                   {checked && !checking ? (
                     <p className="text-xs text-muted-foreground" role="status">
@@ -140,7 +142,7 @@ export function TerminalQuickCommentsReview({
                         onReset()
                       }}
                     >
-                      {t('components.terminal.quickComments.allowPaste', 'Allow another paste')}
+                      {t('components.terminal.quickComments.reattach', 'Attach again')}
                     </Button>
                     <Button
                       type="button"
@@ -205,10 +207,10 @@ export function TerminalQuickCommentsReview({
                         disabled={pasting || slash || !comments.length}
                         onClick={() => {
                           setChecked(false)
-                          onPaste()
+                          onSubmit()
                         }}
                       >
-                        {t('components.terminal.quickComments.paste', 'Paste prompt with comments')}
+                        {t('components.terminal.quickComments.send', 'Send with comments')}
                       </Button>
                     ) : null}
                   </div>

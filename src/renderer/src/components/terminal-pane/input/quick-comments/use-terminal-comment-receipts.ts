@@ -7,7 +7,6 @@ import {
 
 type Receipt = {
   delivery: TerminalCommentDelivery
-  submitted: boolean
   items: readonly QuickComment[]
   reset: () => void
   acknowledge: () => void
@@ -55,11 +54,15 @@ export function useTerminalCommentReceipts(
     const delivered = await verifyTerminalCommentDelivery(
       current.map((receipt) => receipt.delivery)
     )
-    const receipt = current.find((item) => item.delivery === delivered)
     const latest = byScope.get(scope)
-    if (receipt && latest?.includes(receipt)) {
-      update(latest.filter((item) => item !== receipt))
-      receipt.acknowledge()
+    const confirmed = current.filter(
+      (item) => delivered.includes(item.delivery) && latest?.includes(item)
+    )
+    if (latest && confirmed.length) {
+      update(latest.filter((item) => !confirmed.includes(item)))
+      for (const receipt of confirmed) {
+        receipt.acknowledge()
+      }
       onAcknowledged()
     }
   }, [scope, onAcknowledged, update])
@@ -68,8 +71,21 @@ export function useTerminalCommentReceipts(
     if (!receipts.length) {
       return
     }
-    const timer = window.setTimeout(() => void check().catch(() => {}), 600)
-    return () => window.clearTimeout(timer)
+    let stopped = false
+    let timer: number
+    const delays = [350, 800, 1600, 3200, 6400]
+    const poll = (): void => {
+      const delay = delays.shift()
+      if (stopped || delay === undefined) {
+        return
+      }
+      timer = window.setTimeout(() => void check().then(poll, poll), delay)
+    }
+    poll()
+    return () => {
+      stopped = true
+      window.clearTimeout(timer)
+    }
   }, [receipts, updatedAt, check])
 
   const pending = new Set(receipts.flatMap((receipt) => receipt.items))
@@ -77,7 +93,6 @@ export function useTerminalCommentReceipts(
   return {
     fresh,
     pending,
-    submitted: receipts.at(-1)?.submitted === true,
     check,
     reset: () => {
       for (const receipt of receipts) {

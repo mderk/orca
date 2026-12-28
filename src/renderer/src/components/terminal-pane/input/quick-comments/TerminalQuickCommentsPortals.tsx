@@ -21,6 +21,7 @@ import type { TerminalPaneGroups } from '../../controller/terminal-pane-groups'
 import { TerminalQuickCommentsReview } from './TerminalQuickCommentsReview'
 import { TerminalQuickCommentEditor, useTerminalCommentEditing } from './TerminalQuickCommentEditor'
 import { useTerminalQuickCommentPaste } from './use-terminal-quick-comment-paste'
+import { releaseCodexCommentSelection } from './use-terminal-comment-enter'
 import { resolveTerminalCommentSession } from './terminal-quick-comment-delivery'
 
 export function TerminalQuickCommentsPortals({
@@ -151,6 +152,7 @@ function TerminalQuickComments({
     scope,
     show,
     capture,
+    hasComments: comments.length > 0,
     closeReview: () => setShowReview(false)
   })
   const editorOpen =
@@ -248,7 +250,12 @@ function TerminalQuickComments({
           onChange={editing.updateBody}
           onBookmark={editing.bookmark}
           pinned={!!editor.id && library.pinned.has(editor.id)}
-          onClose={editing.closeEditor}
+          onClose={(focusTerminal) => {
+            if (focusTerminal && status?.agentType === 'codex' && sessionId && editor.body.trim()) {
+              releaseCodexCommentSelection(pane.terminal)
+            }
+            editing.closeEditor(focusTerminal)
+          }}
         />
       ) : null}
       {!editor && (comments.length || waitingForHistory || library.history.length) ? (
@@ -268,6 +275,7 @@ function TerminalQuickComments({
             }
             editing.removeComment(id)
           }}
+          attachmentTop={waitingForHistory ? undefined : editing.attachmentTop}
           pending={waitingForHistory}
           shouldKeepFocus={() => {
             const keepFocus = keepTerminalFocus.current || editing.isEditing() || !show

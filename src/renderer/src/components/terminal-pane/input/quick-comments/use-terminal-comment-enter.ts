@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useRef } from 'react'
+import { useEffect, useEffectEvent } from 'react'
 import type { Terminal } from '@xterm/xterm'
 import {
   detectTerminalComposerDraft,
@@ -16,6 +16,18 @@ export function submitDictatedComments(
   stillQueued: () => boolean
 ): Promise<void> | undefined {
   return dictationHandlers.get(terminal)?.(stillQueued)
+}
+
+export function releaseCodexCommentSelection(terminal: Terminal): void {
+  const buffer = terminal.buffer.active
+  if (buffer.type !== 'alternate' || terminal.modes.mouseTrackingMode === 'none') {
+    return
+  }
+  const footer = buffer.getLine(buffer.baseY + terminal.rows - 1)?.translateToString(true)
+  if (footer?.includes('enter copy & follow') && footer.includes('esc clear')) {
+    // End returns to the composer without sending Escape, which can interrupt a running turn.
+    terminal.input('\x1b[F', true)
+  }
 }
 
 export function readCommentPrompt(terminal: Terminal): { text: string; atEnd: boolean } | null {
@@ -36,9 +48,8 @@ export function useTerminalCommentEnter(
   enabled: boolean,
   inFlight: () => boolean,
   pending: boolean,
-  paste: (shouldSubmit: () => boolean, stillQueued?: () => boolean) => Promise<void>
+  submit: (stillQueued?: () => boolean) => Promise<void>
 ): void {
-  const submitRequested = useRef(false)
   const intercept = useEffectEvent((event?: KeyboardEvent, stillQueued?: () => boolean) => {
     const { terminal } = pane
     if (
@@ -57,24 +68,12 @@ export function useTerminalCommentEnter(
       return undefined
     }
     const busy = inFlight()
-    const draft = busy || pending ? null : readCommentPrompt(terminal)
-    if (!busy && !draft && !(pending && event?.repeat)) {
+    if (!busy && (pending || !readCommentPrompt(terminal))) {
       return undefined
     }
     event?.preventDefault()
     event?.stopImmediatePropagation()
-    if (event?.repeat) {
-      return Promise.resolve()
-    }
-    if (busy) {
-      // Remember a second physical Enter while the first is still pasting.
-      if (event) {
-        submitRequested.current = true
-      }
-      return Promise.resolve()
-    }
-    submitRequested.current = !!stillQueued || !!draft?.text.trim()
-    return paste(() => submitRequested.current, stillQueued)
+    return busy || event?.repeat ? Promise.resolve() : submit(stillQueued)
   })
   useEffect(() => {
     if (!enabled) {

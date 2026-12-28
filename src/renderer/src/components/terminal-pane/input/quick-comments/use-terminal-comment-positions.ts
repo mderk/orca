@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { Terminal } from '@xterm/xterm'
 import type { ManagedPane } from '@/lib/pane-manager/pane-manager-types'
+import { readCommentPrompt } from './use-terminal-comment-enter'
 import type { TerminalCommentAnchor } from './terminal-quick-comment-anchor'
 
 function visibleCommentRows(
@@ -65,12 +66,14 @@ function samePositions(left: Map<string, Point>, right: Map<string, Point>): boo
 export function useTerminalCommentPositions(
   { terminal, container }: ManagedPane,
   anchors: ReadonlyMap<string, TerminalCommentAnchor>,
-  visible: boolean
-): ReadonlyMap<string, Point> {
+  visible: boolean,
+  attached: boolean
+) {
+  const [attachmentTop, setAttachmentTop] = useState<number>()
   const [positions, setPositions] = useState<Map<string, Point>>(() => new Map())
 
   useEffect(() => {
-    if (!visible || !anchors.size) {
+    if (!visible || (!anchors.size && !attached)) {
       return
     }
 
@@ -81,6 +84,26 @@ export function useTerminalCommentPositions(
       const next = new Map<string, Point>()
       if (screen && screen.width > 0 && screen.height > 0) {
         const bounds = container.getBoundingClientRect()
+        if (attached) {
+          const buffer = terminal.buffer.active
+          const row = buffer.baseY + buffer.cursorY
+          const height = screen.height / terminal.rows
+          const right = buffer
+            .getLine(row)
+            ?.translateToString(
+              true,
+              Math.max(0, terminal.cols - Math.ceil((96 * terminal.cols) / screen.width))
+            )
+          const room =
+            buffer.viewportY === buffer.baseY &&
+            !right?.trim() &&
+            (buffer.cursorX * screen.width) / terminal.cols < screen.width - 96
+          setAttachmentTop(
+            room && readCommentPrompt(terminal)
+              ? Math.round(screen.top - bounds.top + (buffer.cursorY + 0.5) * height)
+              : undefined
+          )
+        }
         const resolveRow = visibleCommentRows(terminal)
         for (const [id, anchor] of anchors) {
           const visibleRow = resolveRow(anchor)
@@ -124,6 +147,6 @@ export function useTerminalCommentPositions(
       }
       resize.disconnect()
     }
-  }, [terminal, container, anchors, visible])
-  return positions
+  }, [terminal, container, anchors, visible, attached])
+  return { positions, attachmentTop: attached ? attachmentTop : undefined }
 }
