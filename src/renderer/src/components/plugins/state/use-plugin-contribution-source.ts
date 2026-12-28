@@ -52,6 +52,7 @@ function useInstalledPluginContributionSource(
       customEditors: plugin.customEditors ?? [],
       vmRecipes: plugin.vmRecipes?.map((recipe) => recipe.name) ?? [],
       newFiles: plugin.newFiles ?? [],
+      quickComments: plugin.quickComments,
       statusBarItems: statusBarItemTitles(plugin.statusBarItems),
       mcpServers: plugin.mcpServers ?? []
     }

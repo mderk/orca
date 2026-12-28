@@ -1,5 +1,14 @@
 import { useContext, useRef, useState, useSyncExternalStore } from 'react'
-import { Alert, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native'
+import {
+  Alert,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View
+} from 'react-native'
 import {
   Copy,
   GitFork,
@@ -38,20 +47,22 @@ type Props = {
   rewindable?: true
   rewindUnavailableMessage?: string
   onClose: () => void
+  onQuote?: (quote: string) => void
 }
 
 export function MobileNativeChatMessageActionsSheet({
   message,
   rewindable,
   rewindUnavailableMessage,
-  onClose
+  onClose,
+  onQuote
 }: Props): React.JSX.Element {
   const t = useMobileTranslation()
   const clipboard = useClipboardWriter()
   const [sheetVisible, setSheetVisible] = useState(true)
-  const [selecting, setSelecting] = useState(false)
+  const [selecting, setSelecting] = useState<'select' | 'comment' | null>(null)
   // Wait for the drawer to unmount before presenting another native modal.
-  const afterCloseAction = useRef<'select' | 'rewind' | null>(null)
+  const afterCloseAction = useRef<'select' | 'comment' | 'rewind' | null>(null)
   // Streaming updates must not reset an active native text selection.
   const [text] = useState(() => mobileNativeChatDisplayCopyText(message))
   const closeSheet = () => setSheetVisible(false)
@@ -135,6 +146,15 @@ export function MobileNativeChatMessageActionsSheet({
       afterCloseAction.current = 'select'
     }
   }
+  const commentAction: ActionSheetAction | null =
+    onQuote && message.role === 'assistant' && text.trim()
+      ? {
+          id: 'commentOnPassage',
+          label: t('chat.quickComments.onPassage', 'Comment on passage'),
+          icon: MessageSquarePlus,
+          onPress: () => void (afterCloseAction.current = 'comment')
+        }
+      : null
   const fallbackAction: ActionSheetAction | null =
     fork && newChatListed
       ? {
@@ -174,8 +194,9 @@ export function MobileNativeChatMessageActionsSheet({
         onAfterClose={() => {
           const next = afterCloseAction.current
           afterCloseAction.current = null
-          if (next === 'select') {
-            return setSelecting(true)
+          if (next === 'select' || next === 'comment') {
+            setSelecting(next)
+            return
           }
           onClose()
           if (next === 'rewind') {
@@ -197,6 +218,7 @@ export function MobileNativeChatMessageActionsSheet({
               : [
                   copyAction,
                   selectTextAction,
+                  ...(commentAction ? [commentAction] : []),
                   ...(fork && forkListed
                     ? [
                         {
@@ -212,22 +234,32 @@ export function MobileNativeChatMessageActionsSheet({
           }
         />
       </BottomDrawer>
-      {selecting ? <SelectTextScreen text={text} onClose={onClose} /> : null}
+      {selecting ? (
+        <SelectTextScreen
+          text={text}
+          onClose={onClose}
+          onQuote={selecting === 'comment' ? onQuote : undefined}
+        />
+      ) : null}
     </>
   )
 }
 
 function SelectTextScreen({
   text,
-  onClose
+  onClose,
+  onQuote
 }: {
   text: string
   onClose: () => void
+  onQuote?: (quote: string) => void
 }): React.JSX.Element {
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
   const insets = useWindowSafeAreaInsets()
+  const [selected, setSelected] = useState('')
+  const comment = t('chat.quickComments.comment', 'Comment')
   return (
     <Modal visible animationType="slide" onRequestClose={onClose}>
       <View
@@ -255,11 +287,47 @@ function SelectTextScreen({
             <X size={20} color={colors.textSecondary} />
           </Pressable>
         </View>
-        <ScrollView contentContainerStyle={styles.body}>
-          <Text selectable style={styles.text}>
-            {text}
-          </Text>
+        <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+          {onQuote ? (
+            <TextInput
+              accessibilityLabel={t('chat.quickComments.selectPassage', 'Select a passage')}
+              style={styles.text}
+              value={text}
+              multiline
+              showSoftInputOnFocus={false}
+              scrollEnabled={false}
+              selectTextOnFocus={false}
+              underlineColorAndroid="transparent"
+              selectionColor={colors.accentBlue}
+              onChangeText={() => setSelected('')}
+              onSelectionChange={({ nativeEvent: { selection } }) =>
+                setSelected(text.slice(selection.start, selection.end).trim())
+              }
+            />
+          ) : (
+            <Text selectable style={styles.text}>
+              {text}
+            </Text>
+          )}
         </ScrollView>
+        {onQuote ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !selected }}
+            disabled={!selected}
+            style={({ pressed }) => [
+              styles.comment,
+              !selected && styles.disabled,
+              pressed && pressedStyle
+            ]}
+            onPress={() => {
+              onClose()
+              onQuote(selected)
+            }}
+          >
+            <Text style={styles.commentLabel}>{comment}</Text>
+          </Pressable>
+        ) : null}
       </View>
     </Modal>
   )
@@ -278,6 +346,9 @@ const stylesSheet = themedStyleSheet((colors) => ({
   },
   title: { color: colors.textPrimary, fontSize: typography.titleSize, fontWeight: '600' },
   close: { padding: spacing.xs },
+  comment: { alignItems: 'center', padding: spacing.md, backgroundColor: colors.bgRaised },
+  commentLabel: { color: colors.textPrimary, fontSize: typography.bodySize, fontWeight: '600' },
+  disabled: { opacity: 0.4 },
   body: { padding: spacing.lg },
   text: { color: colors.textPrimary, fontSize: typography.bodySize, lineHeight: 22 }
 }))

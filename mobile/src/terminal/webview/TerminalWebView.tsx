@@ -27,6 +27,7 @@ export const TerminalWebView = forwardRef<TerminalWebViewHandle, Props>(
   function TerminalWebView(props, ref) {
     const t = useMobileTranslation()
     const selectionCopyLabel = t('common.copy', 'Copy')
+    const selectionCommentLabel = t('session.terminalSelection.comment', 'Comment')
     const selectionAllLabel = t('session.terminalSelection.selectAll', 'Select all')
     const webViewRef = useRef<WebView>(null)
     // Increment on retry so Android actually mounts a fresh WebView after onRenderProcessGone.
@@ -39,25 +40,35 @@ export const TerminalWebView = forwardRef<TerminalWebViewHandle, Props>(
         fontStyle: startFontStyle,
         shown: props.shownAtMount ?? true,
         webgl: Platform.OS !== 'android',
-        selectionLabels: { copy: selectionCopyLabel, selectAll: selectionAllLabel }
+        selectionLabels: {
+          copy: selectionCopyLabel,
+          comment: props.onSelectionComment ? selectionCommentLabel : undefined,
+          selectAll: selectionAllLabel
+        }
       })
     )
     const appliedSelectionLabelsRef = useRef({
       copy: selectionCopyLabel,
+      comment: selectionCommentLabel,
       selectAll: selectionAllLabel
     })
     useEffect(() => {
       if (
         appliedSelectionLabelsRef.current.copy === selectionCopyLabel &&
+        appliedSelectionLabelsRef.current.comment === selectionCommentLabel &&
         appliedSelectionLabelsRef.current.selectAll === selectionAllLabel
       ) {
         return
       }
-      appliedSelectionLabelsRef.current = { copy: selectionCopyLabel, selectAll: selectionAllLabel }
+      appliedSelectionLabelsRef.current = {
+        copy: selectionCopyLabel,
+        comment: selectionCommentLabel,
+        selectAll: selectionAllLabel
+      }
       webViewRef.current?.injectJavaScript(
-        `(()=>{var c=document.getElementById('sel-menu-copy');if(c)c.textContent=${JSON.stringify(selectionCopyLabel)};var a=document.getElementById('sel-menu-all');if(a)a.textContent=${JSON.stringify(selectionAllLabel)};})();true;`
+        `(()=>{var c=document.getElementById('sel-menu-copy');if(c)c.textContent=${JSON.stringify(selectionCopyLabel)};var m=document.getElementById('sel-menu-comment');if(m)m.textContent=${JSON.stringify(selectionCommentLabel)};var a=document.getElementById('sel-menu-all');if(a)a.textContent=${JSON.stringify(selectionAllLabel)};})();true;`
       )
-    }, [selectionCopyLabel, selectionAllLabel])
+    }, [selectionCopyLabel, selectionCommentLabel, selectionAllLabel])
     // No asset server here: each bundled font travels once per document load on the first command that needs it.
     const fontsInDocumentRef = useRef<Set<TerminalFontId>>(new Set([startFontStyle.font]))
 

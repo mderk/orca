@@ -27255,6 +27255,23 @@
           "stop": "Stop",
           "stopAndClose": "Stop and close"
         }
+      },
+      "quickComments": {
+        "editor": "Comment on selected text",
+        "dictate": "Dictate comment",
+        "done": "Done",
+        "count": "{{count}} comments",
+        "remove": "Remove comment",
+        "unknown": "Check the terminal. The paste may have completed.",
+        "pasted": "Review the prompt in the terminal and press Enter there. Comments stay here until the prompt appears in the agent history.",
+        "unconfirmed": "The submitted prompt has yet to be verified.",
+        "allowPaste": "Allow another paste",
+        "check": "Check history",
+        "prompt": "Next prompt",
+        "promptPlaceholder": "Optional next prompt",
+        "slash": "Use slash commands from the terminal.",
+        "refused": "Could not verify an active agent input. Comments were kept.",
+        "paste": "Paste prompt with comments"
       }
     },
     "crash": {
@@ -36757,5 +36774,20 @@
   "resetUndo": {
     "message": "{{setting}} reset to default",
     "undo": "Undo"
+  },
+  "quickComments": {
+    "sendPending": "Wait for the current message to be accepted.",
+    "count": "Comments ({{count}})",
+    "label": "Comments for your next message",
+    "edit": "Edit comment",
+    "remove": "Remove comment",
+    "finishDictation": "Finish dictation",
+    "dictate": "Dictate comment",
+    "comment": "Comment",
+    "placeholder": "Add a comment…",
+    "cancel": "Cancel",
+    "done": "Done",
+    "title": "Quick Comments",
+    "contribution": "Annotate selected text in terminals and chats."
   }
 }

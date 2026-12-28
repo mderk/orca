@@ -29,6 +29,8 @@ export type MobileNativeChatComposerProps = MobileNativeChatMicProps & {
   structured?: MobileNativeChatStructuredComposer | null
   value: string
   onChangeText: (text: string) => void
+  hasComments?: boolean
+  onCommentSelection?: (quote: string) => void
   onSend: (text: string, intent?: MobileNativeChatSendIntent) => Promise<boolean>
   /** While the agent works on a host that queues: what a tap on Send does and whether holding it offers the other way; null otherwise. */
   sendFollowUp?: NativeChatSendFollowUp | null

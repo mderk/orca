@@ -21,12 +21,14 @@ const KEEP_SELECTION_PROPS = {
 export function MobileNativeChatQuoteTab({
   value,
   onChangeText,
-  fieldRef
+  fieldRef,
+  onCommentSelection
 }: {
   /** The composer's draft, which the quote goes after as desktop's Add to chat puts it. */
   value: string
   onChangeText: (text: string) => void
   fieldRef: RefObject<TextInputInstance | null>
+  onCommentSelection?: (quote: string) => void
 }): React.JSX.Element | null {
   const colors = useMobileColors()
   const queuedMessageStyles = useThemedStyles(queuedMessageStylesSheet)
@@ -37,9 +39,10 @@ export function MobileNativeChatQuoteTab({
     return null
   }
   const label = t('chat.selectionQuote.action', 'Quote')
+  const comment = t('chat.quickComments.comment', 'Comment')
   return (
     <View
-      style={[queuedMessageStyles.box, queuedMessageStyles.composerTab]}
+      style={[queuedMessageStyles.box, queuedMessageStyles.composerTab, styles.actions]}
       testID="selection-quote-tab"
       {...KEEP_SELECTION_PROPS}
     >
@@ -50,7 +53,7 @@ export function MobileNativeChatQuoteTab({
           'chat.selectionQuote.hint',
           'Adds the selected text to your message as a quote'
         )}
-        style={({ pressed }) => [styles.line, pressed && styles.pressed]}
+        style={({ pressed }) => [styles.line, styles.quoteLine, pressed && styles.pressed]}
         onPress={() => {
           onChangeText(appendNativeChatQuote(value, formatNativeChatQuote(quote)))
           // In the tap itself: iOS opens the keyboard only for a focus the gesture made.
@@ -65,12 +68,27 @@ export function MobileNativeChatQuoteTab({
           <Text style={queuedMessageStyles.steerLabel}>{label}</Text>
         </View>
       </Pressable>
+      {onCommentSelection ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={comment}
+          onPress={() => onCommentSelection(quote)}
+          style={({ pressed }) => [styles.comment, pressed && styles.pressed]}
+        >
+          <View style={queuedMessageStyles.steerPill}>
+            <Text style={queuedMessageStyles.steerLabel}>{comment}</Text>
+          </View>
+        </Pressable>
+      ) : null}
     </View>
   )
 }
 
 /** Also the hidden-characters tab's, whose line wraps. */
 export const quoteTabStylesSheet = themedStyleSheet((colors) => ({
+  actions: { flexDirection: 'row', alignItems: 'stretch' },
+  quoteLine: { flex: 1, minWidth: 0 },
+  comment: { justifyContent: 'center', paddingHorizontal: spacing.sm },
   line: {
     minHeight: 44,
     flexDirection: 'row',

@@ -24,6 +24,7 @@ type InFlightEntry = {
   held: boolean
   // Chip ids this send took; a sent send drops them in the same write that forgets it.
   carriedIds?: ReadonlySet<string>
+  onRecorded?: () => void
 }
 const inFlightSends = new Map<string, InFlightEntry>()
 // Bumped when saved sends become claimable (a load brought them back or a hold let go).
@@ -51,6 +52,7 @@ export function beginMobileNativeChatInFlightSend(
     command?: boolean
     // Its chips (only those this send took); a queued message also brings its own skills and id, so it is saved once.
     intent?: MobileNativeChatSendIntent
+    onRecorded?: () => void
   } = {}
 ): string | null {
   const destination = origin.draftDestination
@@ -68,6 +70,7 @@ export function beginMobileNativeChatInFlightSend(
   inFlightSends.set(id, {
     scope,
     held: true,
+    onRecorded: extra.onRecorded,
     // Only the composer's chips: a queued message's own chips were never in the box.
     carriedIds: new Set(
       [...(extra.intent?.carried?.images ?? []), ...(extra.intent?.carried?.files ?? [])].map(
@@ -99,13 +102,16 @@ export function beginMobileNativeChatInFlightSend(
 /** The outcome is known (sent, refused, or handed back): the saved copy goes. */
 export function settleMobileNativeChatInFlightSend(
   id: string | null,
-  outcome: 'sent' | 'kept' = 'kept'
+  outcome: 'sent' | 'recorded' | 'kept' = 'kept'
 ): void {
   const entry = id ? inFlightSends.get(id) : undefined
   if (!entry || !id) {
     return
   }
   inFlightSends.delete(id)
+  if (outcome !== 'kept') {
+    entry.onRecorded?.()
+  }
   const carried = entry.carriedIds
   // A sent send's chips leave the box in the same write, so a kill can't bring them back as a draft.
   if (outcome === 'sent' && carried && carried.size > 0) {

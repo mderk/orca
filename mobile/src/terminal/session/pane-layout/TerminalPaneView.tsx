@@ -45,6 +45,7 @@ type TerminalPaneViewProps = {
   onWebReady: (handle: string) => void
   onSelectionMode: (handle: string, active: boolean) => void
   onSelectionCopy: (handle: string, text: string) => void
+  onSelectionComment?: (handle: string, text: string) => void
   onSelectionEvicted: (handle: string) => void
   onClipboardWrite: (handle: string, text: string) => void
   onModesChanged: (handle: string, modes: TerminalModes) => void
@@ -84,6 +85,7 @@ export function TerminalPaneView({
   onWebReady,
   onSelectionMode,
   onSelectionCopy,
+  onSelectionComment,
   onSelectionEvicted,
   onClipboardWrite,
   onModesChanged,
@@ -210,6 +212,7 @@ export function TerminalPaneView({
             onWebReady={() => onWebReady(handle)}
             onSelectionMode={(a) => onSelectionMode(handle, a)}
             onSelectionCopy={(t) => onSelectionCopy(handle, t)}
+            onSelectionComment={onSelectionComment && ((text) => onSelectionComment(handle, text))}
             onSelectionEvicted={() => onSelectionEvicted(handle)}
             onClipboardWrite={(t) => onClipboardWrite(handle, t)}
             onModesChanged={(m) => onModesChanged(handle, m)}

@@ -23,6 +23,7 @@ export function SelectionAddToChatPopover({
   enabled,
   readQuotable,
   onSelectionSettled,
+  onComment,
   onAdd
 }: {
   rootRef: RefObject<HTMLElement | null>
@@ -30,6 +31,7 @@ export function SelectionAddToChatPopover({
   readQuotable: (root: HTMLElement) => QuotableSelection | null
   /** Runs once per changed selection, before the offer is read. */
   onSelectionSettled?: (root: HTMLElement) => void
+  onComment?: (selection: QuotableSelection) => boolean
   /** `button` is where the offer was clicked, for a surface that opens a menu from it. */
   onAdd: (text: string, button: DOMRect) => void
 }): React.JSX.Element {
@@ -40,6 +42,7 @@ export function SelectionAddToChatPopover({
   // Why: inline callbacks must not re-install the document listeners every render.
   const readLatestQuotable = useEffectEvent(readQuotable)
   const settleSelection = useEffectEvent((root: HTMLElement) => onSelectionSettled?.(root))
+  const openComment = useEffectEvent((selection: QuotableSelection) => onComment?.(selection))
 
   useEffect(() => {
     const root = rootRef.current
@@ -84,7 +87,7 @@ export function SelectionAddToChatPopover({
       window.clearTimeout(timer)
       timer = window.setTimeout(() => {
         const quotable = readLatestQuotable(root)
-        if (!quotable) {
+        if (!quotable || openComment(quotable)) {
           show(null)
           return
         }

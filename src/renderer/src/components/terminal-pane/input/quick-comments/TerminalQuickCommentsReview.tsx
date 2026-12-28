@@ -1,0 +1,193 @@
+import { useState } from 'react'
+import { MessageSquare, X } from 'lucide-react'
+import { Button } from '@/components/ui/button'
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Textarea } from '@/components/ui/textarea'
+import { useTranslate } from '@/i18n/use-translate'
+import type { QuickComment } from '#shared/quick-comments'
+
+type Props = {
+  open: boolean
+  setOpen: (open: boolean) => void
+  comments: readonly QuickComment[]
+  onEdit: (id: string) => void
+  onRemove: (id: string) => void
+  prompt: string
+  setPrompt: (prompt: string) => void
+  pasting: boolean
+  pending: boolean
+  pasteStatus: 'pasted' | 'refused' | 'unknown' | null
+  onCheck: () => Promise<void>
+  onPaste: () => void
+  onReset: () => void
+  shouldKeepFocus: () => boolean
+}
+
+export function TerminalQuickCommentsReview({
+  open,
+  setOpen,
+  comments,
+  onEdit,
+  onRemove,
+  prompt,
+  setPrompt,
+  pasting,
+  pending,
+  pasteStatus,
+  onCheck,
+  onPaste,
+  onReset,
+  shouldKeepFocus
+}: Props): React.JSX.Element {
+  const t = useTranslate()
+  const [checking, setChecking] = useState(false)
+  const [checked, setChecked] = useState(false)
+  const slash = prompt.trimStart().startsWith('/')
+  return (
+    <div className="absolute right-2 bottom-2 z-20">
+      <Popover open={open} onOpenChange={setOpen}>
+        <PopoverTrigger asChild>
+          <Button type="button" size="sm" variant="outline">
+            <MessageSquare />
+            {t('components.terminal.quickComments.count', '{{count}} comments', {
+              count: comments.length
+            })}
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent
+          align="end"
+          side="top"
+          tone="panel"
+          className="w-80 max-w-[calc(100vw-2rem)]"
+          onCloseAutoFocus={(event) => {
+            if (shouldKeepFocus()) {
+              event.preventDefault()
+            }
+          }}
+        >
+          <div className="grid gap-2 p-2">
+            <ul className="scrollbar-sleek grid max-h-44 gap-1 overflow-y-auto">
+              {comments.map((comment) => (
+                <li key={comment.id} className="flex items-center gap-1">
+                  <button
+                    type="button"
+                    className="grid min-w-0 flex-1 rounded-md p-1.5 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
+                    onClick={() => onEdit(comment.id)}
+                  >
+                    <span className="truncate font-mono text-xs text-muted-foreground">
+                      {comment.quote}
+                    </span>
+                    <span className="truncate text-sm">{comment.body}</span>
+                  </button>
+                  <Button
+                    variant="ghost-muted-destructive"
+                    size="icon-sm"
+                    type="button"
+                    aria-label={t('components.terminal.quickComments.remove', 'Remove comment')}
+                    onClick={() => onRemove(comment.id)}
+                  >
+                    <X />
+                  </Button>
+                </li>
+              ))}
+            </ul>
+            {pending ? (
+              <>
+                <p className="text-xs text-muted-foreground" role="status">
+                  {pasteStatus === 'unknown'
+                    ? t(
+                        'components.terminal.quickComments.unknown',
+                        'Check the terminal. The paste may have completed.'
+                      )
+                    : t(
+                        'components.terminal.quickComments.pasted',
+                        'Review the prompt in the terminal and press Enter there. Comments stay here until the prompt appears in the agent history.'
+                      )}
+                </p>
+                {checked && !checking ? (
+                  <p className="text-xs text-muted-foreground" role="status">
+                    {t(
+                      'components.terminal.quickComments.unconfirmed',
+                      'The submitted prompt has yet to be verified.'
+                    )}
+                  </p>
+                ) : null}
+                <div className="flex flex-wrap justify-end gap-1">
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    disabled={checking || pasting}
+                    onClick={() => {
+                      setChecked(false)
+                      onReset()
+                    }}
+                  >
+                    {t('components.terminal.quickComments.allowPaste', 'Allow another paste')}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    disabled={checking || pasting}
+                    onClick={() => {
+                      setChecking(true)
+                      void onCheck()
+                        .catch(() => {})
+                        .finally(() => {
+                          setChecking(false)
+                          setChecked(true)
+                        })
+                    }}
+                  >
+                    {t('components.terminal.quickComments.check', 'Check history')}
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <>
+                <Textarea
+                  rows={2}
+                  value={prompt}
+                  onChange={(event) => setPrompt(event.currentTarget.value)}
+                  aria-label={t('components.terminal.quickComments.prompt', 'Next prompt')}
+                  placeholder={t(
+                    'components.terminal.quickComments.promptPlaceholder',
+                    'Optional next prompt'
+                  )}
+                />
+                {slash ? (
+                  <p className="text-xs text-muted-foreground">
+                    {t(
+                      'components.terminal.quickComments.slash',
+                      'Use slash commands from the terminal.'
+                    )}
+                  </p>
+                ) : null}
+                {pasteStatus === 'refused' ? (
+                  <p className="text-xs text-muted-foreground" role="alert">
+                    {t(
+                      'components.terminal.quickComments.refused',
+                      'Could not verify an active agent input. Comments were kept.'
+                    )}
+                  </p>
+                ) : null}
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={pasting || slash || !comments.length}
+                  onClick={() => {
+                    setChecked(false)
+                    onPaste()
+                  }}
+                >
+                  {t('components.terminal.quickComments.paste', 'Paste prompt with comments')}
+                </Button>
+              </>
+            )}
+          </div>
+        </PopoverContent>
+      </Popover>
+    </div>
+  )
+}

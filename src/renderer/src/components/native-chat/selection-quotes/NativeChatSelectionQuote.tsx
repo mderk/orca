@@ -7,7 +7,7 @@ import {
   readNativeChatQuotableSelection
 } from '../../../../../shared/native-chat/input/quotes/native-chat-quote-selection'
 import { readNativeChatTranscriptSelection } from './native-chat-transcript-selection'
-import { SelectionAddToChatPopover } from './SelectionAddToChatPopover'
+import { SelectionAddToChatPopover, type QuotableSelection } from './SelectionAddToChatPopover'
 
 function copyTranscriptSelectionOnSelect(root: HTMLElement): void {
   if (!useAppStore.getState().settings?.terminalClipboardOnSelect) {
@@ -36,11 +36,13 @@ export function composerQuoteTarget(
 export function NativeChatSelectionQuote({
   rootRef,
   composerRef,
-  enabled
+  enabled,
+  onComment
 }: {
   rootRef: RefObject<HTMLElement | null>
   composerRef: RefObject<NativeChatQuoteTarget | null>
   enabled: boolean
+  onComment?: (selection: QuotableSelection) => boolean
 }): React.JSX.Element {
   return (
     <SelectionAddToChatPopover
@@ -50,6 +52,7 @@ export function NativeChatSelectionQuote({
         composerRef.current?.acceptsText() ? readNativeChatQuotableSelection(root) : null
       }
       onSelectionSettled={copyTranscriptSelectionOnSelect}
+      onComment={onComment}
       onAdd={(text) => composerRef.current?.appendText(formatNativeChatQuote(text))}
     />
   )
