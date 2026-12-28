@@ -1,7 +1,7 @@
 import { createNonSecureContextUuid } from './identifiers/non-secure-context-uuid'
 
 export type CommentLocation =
-  | { kind: 'chat'; messageId: string }
+  | { kind: 'chat'; messageId: string; offset?: number; text?: string }
   | {
       kind: 'terminal'
       buffer: 'normal' | 'alternate'

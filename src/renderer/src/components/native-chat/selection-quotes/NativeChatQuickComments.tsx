@@ -8,8 +8,7 @@ import {
 } from 'react'
 import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 import { MessageSquare, Mic, Square } from 'lucide-react'
-import { createDomTextSearchHighlights } from '@/lib/text-search/dom-text-search-highlights'
-import './native-chat-quick-comments.css'
+import { commentLocation, liveAnchor, type CommentAnchor } from './NativeChatCommentMarks'
 import { useQuickCommentsEnabled } from '@/components/quick-comments/use-quick-comments-enabled'
 import { structuredAgentSessionDraftScopeKey } from '@/store/native-chat/drafts/native-chat-draft-scope'
 import type { NativeChatStructuredViewProps } from '../native-chat-view-types'
@@ -28,27 +27,11 @@ import { quickComments, type CommentLocation, type QuickComment } from '#shared/
 import { useNativeChatDictation } from '../composer/editor/use-native-chat-dictation'
 import type { QuotableSelection } from './SelectionAddToChatPopover'
 
-type CommentAnchor = { range: Range; originalText: string }
-
 type CommentEdit = {
   quote: string
   anchor?: CommentAnchor
   original?: QuickComment
   location?: CommentLocation
-}
-
-const highlights = createDomTextSearchHighlights({
-  match: 'native-chat-comment',
-  active: 'native-chat-comment-active'
-})
-
-function liveAnchor(anchor: CommentAnchor | undefined): Range | null {
-  return anchor &&
-    anchor.range.startContainer.isConnected &&
-    !anchor.range.collapsed &&
-    anchor.originalText === anchor.range.toString()
-    ? anchor.range
-    : null
 }
 
 const panelWidth = 'w-80 max-w-[calc(100vw-1rem)]'
@@ -99,7 +82,11 @@ export function useNativeChatQuickComments(
     () => quickComments.list(scope).length > 0
   )
   const anchors = useRef(new Map<string, CommentAnchor>())
-  const highlightInstance = useRef({})
+  useEffect(() => {
+    if (!attached) {
+      anchors.current.clear()
+    }
+  }, [attached])
   const fallbackAnchor = useRef<HTMLButtonElement>(null)
   const sequence = useRef(0)
   const [selection, setSelection] = useState<{
@@ -112,15 +99,12 @@ export function useNativeChatQuickComments(
       if (!enabled || range.startContainer.parentElement?.closest('[aria-modal="true"]')) {
         return false
       }
-      const messageId = range.startContainer.parentElement
-        ?.closest('[data-native-chat-message-id]')
-        ?.getAttribute('data-native-chat-message-id')
       setSelection({
         scope,
         key: ++sequence.current,
         edit: {
           quote: text,
-          location: messageId ? { kind: 'chat', messageId } : undefined,
+          location: commentLocation(range, text),
           anchor: { range: range.cloneRange(), originalText: range.toString() }
         }
       })
@@ -129,39 +113,23 @@ export function useNativeChatQuickComments(
     [enabled, scope]
   )
 
-  const refreshHighlights = useCallback(() => {
-    const ranges: Range[] = []
-    const current = new Set(quickComments.list(scope).map(({ id }) => id))
-    for (const [id, anchor] of anchors.current) {
-      const range = liveAnchor(anchor)
-      if (!current.has(id) || !range) {
-        anchors.current.delete(id)
-      } else {
-        ranges.push(range)
-      }
-    }
-    highlights.setMatches(highlightInstance.current, ranges)
-  }, [scope])
-
-  useEffect(() => {
-    if (!enabled) {
-      return
-    }
-    const registered = highlightInstance.current
-    refreshHighlights()
-    const unsubscribe = quickComments.subscribe(refreshHighlights)
-    return () => {
-      unsubscribe()
-      highlights.clear(registered)
-    }
-  }, [enabled, refreshHighlights])
-
   if (selection && (selection.scope !== scope || !enabled)) {
     setSelection(null)
   }
 
+  function onEdit(comment: QuickComment): void {
+    const anchor = anchors.current.get(comment.id)
+    liveAnchor(anchor)?.startContainer.parentElement?.scrollIntoView({ block: 'nearest' })
+    setSelection({
+      scope,
+      key: ++sequence.current,
+      edit: { quote: comment.quote, anchor, original: comment }
+    })
+  }
+
   return {
     openSelection,
+    marks: { scope, anchors, onEdit, showList: () => fallbackAnchor.current?.click() },
     attached,
     list: (
       <NativeChatQuickCommentList
@@ -196,15 +164,7 @@ export function useNativeChatQuickComments(
             edit: { quote: item.quote, original, location: item.location }
           })
         }}
-        onEdit={(comment) => {
-          const anchor = anchors.current.get(comment.id)
-          liveAnchor(anchor)?.startContainer.parentElement?.scrollIntoView({ block: 'nearest' })
-          setSelection({
-            scope,
-            key: ++sequence.current,
-            edit: { quote: comment.quote, anchor, original: comment }
-          })
-        }}
+        onEdit={onEdit}
       />
     ),
     editor:
@@ -217,7 +177,6 @@ export function useNativeChatQuickComments(
           focusComposer={focusComposer}
           onSaved={(id, anchor) => {
             anchors.current.set(id, anchor)
-            refreshHighlights()
           }}
           onClose={() => setSelection((current) => (current === selection ? null : current))}
         />
