@@ -157,7 +157,7 @@ function TerminalQuickComments({
   })
   const editorOpen =
     !!editing.editor || (showReview && (comments.length > 0 || library.history.length > 0))
-  const { waitingForHistory, ...delivery } = useTerminalQuickCommentPaste({
+  const { waitingForHistory, insertQuote, ...delivery } = useTerminalQuickCommentPaste({
     pane,
     tabId,
     worktreeId,
@@ -248,6 +248,17 @@ function TerminalQuickComments({
           field={editorField}
           style={editorStyle}
           onChange={editing.updateBody}
+          pasting={delivery.pasting}
+          onInsertQuote={
+            delivery.canPaste && editor.anchor
+              ? () => {
+                  void insertQuote(editor.quote, editing.isCurrentEditor, () => {
+                    pane.terminal.clearSelection()
+                    editing.closeEditor(true)
+                  })
+                }
+              : undefined
+          }
           onBookmark={editing.bookmark}
           pinned={!!editor.id && library.pinned.has(editor.id)}
           onClose={(focusTerminal) => {

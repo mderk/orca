@@ -28,6 +28,8 @@ import { parseRemoteRuntimePtyId } from '#shared/remote-runtime/remote-runtime-p
 import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 import { stripTerminalControl } from '#shared/terminal/protocol/escape/terminal-control-stripping'
 import { wrapTerminalBracketedPasteText } from '#shared/terminal/input/terminal-bracketed-paste-text'
+import { formatNativeChatQuote } from '#shared/native-chat/input/quotes/native-chat-quote-selection'
+import { stripHiddenPromptCharacters } from '#shared/text/prompt-hidden-characters'
 
 const PASTE_TIMEOUT = 8_000
 
@@ -52,7 +54,7 @@ export async function resolveTerminalCommentSession(
   }
 }
 
-type TerminalCommentTarget = {
+export type TerminalCommentTarget = {
   worktreeId: string
   tabId: string
   leafId: string
@@ -119,14 +121,20 @@ export type TerminalCommentResult =
   | { status: 'submitted' | 'unknown'; delivery: TerminalCommentDelivery }
   | { status: 'incomplete' | 'refused' }
 
-export async function sendQuickCommentsToTerminal(
+type CommentAction =
+  | { kind: 'quote'; text: string }
+  | { kind: 'submit'; text: string; comments: string }
+
+export async function pasteTerminalComment(
   target: TerminalCommentTarget,
-  text: string,
-  comments: string
-): Promise<TerminalCommentResult> {
-  const normalized = normalizePrompt(stripTerminalControl(text))
-  const attachment = normalizePrompt(stripTerminalControl(comments))
-  if (!attachment || !normalized || normalized.startsWith('/')) {
+  action: CommentAction
+): Promise<TerminalCommentResult | { status: 'pasted' }> {
+  const plain = normalizePrompt(stripTerminalControl(action.text))
+  const normalized =
+    action.kind === 'quote' ? stripHiddenPromptCharacters(plain).text.trim() : plain
+  const attachment =
+    action.kind === 'submit' ? normalizePrompt(stripTerminalControl(action.comments)) : ''
+  if (!normalized || (action.kind === 'submit' && (!attachment || normalized.startsWith('/')))) {
     return { status: 'refused' }
   }
   const remote = parseRemoteRuntimePtyId(target.ptyId)
@@ -163,10 +171,10 @@ export async function sendQuickCommentsToTerminal(
     ) {
       return { status: 'refused' }
     }
-    const previousMatches = countMatches(
-      await readUserPrompts(runtime, target.sessionId, false),
-      attachment
-    )
+    const previousMatches =
+      action.kind === 'quote'
+        ? 0
+        : countMatches(await readUserPrompts(runtime, target.sessionId, false), attachment)
     // Codex can be running at its prompt without a title status. Use the same gate as Add to chat.
     const readiness = await getTerminalAgentSendReadiness(runtime, terminal.handle, {
       allowLegacyFallback: false
@@ -183,13 +191,15 @@ export async function sendQuickCommentsToTerminal(
     }
     assertCurrent()
     // The user's draft is already in the TUI. Paste only the new text at its end.
-    const addition = target.draft ? `\n\n${normalized}` : normalized
+    const content = action.kind === 'quote' ? formatNativeChatQuote(normalized) : normalized
+    const addition = target.draft ? `\n\n${content}` : content
     const payload = wrapTerminalBracketedPasteText(addition)
     const delivery = { attachment, previousMatches, runtime, sessionId: target.sessionId }
     // A previous paste may have landed even though its guarded Enter was refused.
     const alreadyPresent =
-      isHeldAgentPromptDraft(target.draft, normalized, 0) ||
-      countMatches([target.draft], normalized) > 0
+      action.kind === 'submit' &&
+      (isHeldAgentPromptDraft(target.draft, normalized, 0) ||
+        countMatches([target.draft], normalized) > 0)
     if (!alreadyPresent) {
       const { send } = await callRuntimeRpc(
         runtime,
@@ -197,6 +207,7 @@ export async function sendQuickCommentsToTerminal(
         {
           terminal: terminal.handle,
           text: payload,
+          ...(action.kind === 'quote' ? { requireWriteSettlement: true } : {}),
           requireAgentStatus: 'sendable',
           client: { id: 'orca-desktop', type: 'desktop' }
         },
@@ -213,6 +224,9 @@ export async function sendQuickCommentsToTerminal(
       )
       if (send.accepted !== true) {
         return { status: 'refused' }
+      }
+      if (action.kind === 'quote') {
+        return { status: 'pasted' }
       }
       await waitForAgentPasteEnterDelay(
         resolvePasteIngestHostPlatform(pasteIngestMachine(runtime, terminal)),
