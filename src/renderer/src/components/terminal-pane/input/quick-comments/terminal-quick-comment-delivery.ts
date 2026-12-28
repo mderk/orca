@@ -58,7 +58,7 @@ type TerminalCommentTarget = {
   ptyId: string
   sessionId: string
   getCurrent: () => boolean
-  submit: boolean
+  shouldSubmit?: () => boolean
   draft: string
   unchanged: () => boolean
 }
@@ -203,11 +203,14 @@ export async function pasteQuickCommentsToTerminal(
       onAttempt(null)
       return 'refused'
     }
-    if (target.submit) {
+    if (target.shouldSubmit) {
       await waitForAgentPasteEnterDelay(
         resolvePasteIngestHostPlatform(pasteIngestMachine(runtime, terminal)),
         getUtf8ByteLength(payload)
       )
+      if (!target.shouldSubmit()) {
+        return 'pasted'
+      }
       assertCurrent()
       const currentOwner = await resolveTerminalCommentSession(
         target.worktreeId,
