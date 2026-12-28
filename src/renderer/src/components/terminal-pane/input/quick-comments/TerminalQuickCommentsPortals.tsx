@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button'
 import type { ManagedPane } from '@/lib/pane-manager/pane-manager-types'
 import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { useQuickCommentsEnabled } from '@/components/quick-comments/use-quick-comments-enabled'
+import { useCommentLibrary } from '@/components/quick-comments/comment-library'
 import { quickComments } from '#shared/quick-comments'
 import { makePaneKey } from '#shared/workspace-layout/stable-pane-id'
 import type { AgentStatusEntry } from '#shared/agent-status/contracts/agent-status-types'
@@ -107,8 +108,8 @@ function TerminalQuickCommentsGate(props: PaneProps): React.JSX.Element | null {
     status?.orcaSessionId ?? (resolved?.paneKey === paneKey ? resolved.sessionId : null)
   const target = !inShell && status ? sessionId : null
   const scope = target
-    ? `terminal:${JSON.stringify([worktreeId, pane.leafId, target])}`
-    : `selection:${JSON.stringify([worktreeId, tabId, pane.leafId, status?.providerSession?.id])}`
+    ? `terminal:${JSON.stringify([worktreeId, null, target])}`
+    : `selection:${JSON.stringify([worktreeId, null, tabId, pane.leafId, status?.providerSession?.id])}`
   return createPortal(
     <TerminalQuickComments
       key={scope}
@@ -139,7 +140,11 @@ function TerminalQuickComments({
 }): React.JSX.Element | null {
   const readComments = useCallback(() => quickComments.list(scope), [scope])
   const comments = useSyncExternalStore(quickComments.subscribe, readComments, readComments)
+  const library = useCommentLibrary(scope)
   const [showReview, setShowReview] = useState(false)
+  if (showReview && !comments.length && !library.history.length) {
+    setShowReview(false)
+  }
   const keepTerminalFocus = useRef(false)
   const editing = useTerminalCommentEditing({
     pane,
@@ -148,7 +153,8 @@ function TerminalQuickComments({
     capture,
     closeReview: () => setShowReview(false)
   })
-  const editorOpen = !!editing.editor || (showReview && comments.length > 0)
+  const editorOpen =
+    !!editing.editor || (showReview && (comments.length > 0 || library.history.length > 0))
   const { waitingForHistory, ...delivery } = useTerminalQuickCommentPaste({
     pane,
     tabId,
@@ -186,6 +192,18 @@ function TerminalQuickComments({
     : undefined
   return (
     <>
+      {editing.reveal ? (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute z-20 rounded-sm bg-theme-accent/30"
+          style={{
+            left: editing.reveal.x,
+            top: editing.reveal.top,
+            width: editing.reveal.width,
+            height: editing.reveal.height
+          }}
+        />
+      ) : null}
       {comments.map((comment) => {
         const position = positions.get(comment.id)
         if (!position || editor?.id === comment.id) {
@@ -228,11 +246,17 @@ function TerminalQuickComments({
           field={editorField}
           style={editorStyle}
           onChange={editing.updateBody}
+          onBookmark={editing.bookmark}
+          pinned={!!editor.id && library.pinned.has(editor.id)}
           onClose={editing.closeEditor}
         />
       ) : null}
-      {!editor && (comments.length || waitingForHistory) ? (
+      {!editor && (comments.length || waitingForHistory || library.history.length) ? (
         <TerminalQuickCommentsReview
+          scope={scope}
+          library={library}
+          onJump={editing.jump}
+          onReuse={editing.reuse}
           open={showReview}
           setOpen={setShowReview}
           comments={comments}

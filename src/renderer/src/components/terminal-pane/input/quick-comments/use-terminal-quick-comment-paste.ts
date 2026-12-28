@@ -151,6 +151,7 @@ export function useTerminalQuickCommentPaste({
           },
           prepared.text,
           (delivery) => {
+            prepared.pending(delivery !== null)
             attempted = delivery
           }
         )
@@ -159,6 +160,7 @@ export function useTerminalQuickCommentPaste({
             delivery: attempted,
             submitted: submit,
             items: receipts.fresh,
+            reset: () => prepared.pending(false),
             acknowledge: prepared.acknowledge
           })
           if (result === 'pasted') {

@@ -9,7 +9,10 @@ import { MENU_SURFACE_CLASS } from '@/components/ui/menu-surface'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { NativeChatDictationButton } from '@/components/native-chat/composer/controls/NativeChatDictationButton'
 import { useNativeChatDictation } from '@/components/native-chat/composer/editor/use-native-chat-dictation'
-import { quickComments } from '#shared/quick-comments'
+import { BookmarkAction } from '@/components/quick-comments/CommentReview'
+import { bookmarkQuote, toggleBookmark } from '@/components/quick-comments/comment-library'
+import { locateTerminalComment, terminalLocation } from './terminal-comment-jump'
+import { quickComments, type QuickComment, type CommentLocation } from '#shared/quick-comments'
 import { useTerminalCommentPositions } from './use-terminal-comment-positions'
 import {
   useTerminalCommentSelection,
@@ -21,9 +24,11 @@ type Editor = {
   quote: string
   body: string
   anchor: TerminalCommentAnchor | undefined
+  location?: CommentLocation
 }
 
 const DRAFT_ANCHOR = 'draft'
+const REVEAL = 'reveal'
 
 export function useTerminalCommentEditing({
   pane,
@@ -42,6 +47,7 @@ export function useTerminalCommentEditing({
   const editorRef = useRef<Editor | null>(null)
   const [anchors, setAnchors] = useState<Map<string, TerminalCommentAnchor>>(() => new Map())
   const anchorsRef = useRef(anchors)
+  const [revealed, setRevealed] = useState<TerminalCommentAnchor>()
   const editorField = useRef<HTMLTextAreaElement>(null)
 
   const replaceEditor = (next: Editor | null): void => {
@@ -54,7 +60,9 @@ export function useTerminalCommentEditing({
     if (previous === anchor) {
       return
     }
-    previous?.marker?.dispose()
+    if (previous?.marker !== anchor?.marker) {
+      previous?.marker?.dispose()
+    }
     if (anchor) {
       next.set(id, anchor)
     } else {
@@ -73,11 +81,28 @@ export function useTerminalCommentEditing({
     []
   )
 
+  useEffect(() => {
+    if (!revealed) {
+      return
+    }
+    const timer = window.setTimeout(() => {
+      setRevealed(undefined)
+      replaceAnchor(REVEAL)
+    }, 1800)
+    return () => window.clearTimeout(timer)
+  }, [revealed])
+
   const positions = useTerminalCommentPositions(pane, anchors, show)
   useTerminalCommentSelection(pane, show && capture, (quote, anchor) => {
     closeReview()
     replaceAnchor(DRAFT_ANCHOR, anchor)
-    replaceEditor({ id: null, quote, body: '', anchor })
+    replaceEditor({
+      id: null,
+      quote,
+      body: '',
+      anchor,
+      location: terminalLocation(pane.terminal, anchor)
+    })
     editorField.current?.focus({ preventScroll: true })
   })
 
@@ -98,7 +123,7 @@ export function useTerminalCommentEditing({
       quickComments.edit(scope, id, body)
     } else if (body.trim()) {
       try {
-        id = quickComments.add(scope, current.quote, body).id
+        id = quickComments.add(scope, current.quote, body, current.location).id
       } catch (error) {
         if (!(error instanceof RangeError)) {
           throw error
@@ -144,6 +169,48 @@ export function useTerminalCommentEditing({
     quickComments.remove(scope, id)
     replaceAnchor(id)
   }
+  const jump = (item: QuickComment): boolean => {
+    const anchor = locateTerminalComment(pane.terminal, item, anchorsRef.current.get(item.id))
+    if (!anchor) {
+      return false
+    }
+    const active = quickComments.list(scope).includes(item)
+    replaceAnchor(active ? item.id : REVEAL, anchor)
+    if (!active) {
+      setRevealed(anchor)
+    }
+    pane.terminal.scrollToLine(
+      Math.max(0, (anchor.marker?.line ?? anchor.row) - Math.floor(pane.terminal.rows / 3))
+    )
+    return true
+  }
+  const reuse = (item: QuickComment): void => {
+    closeReview()
+    if (item.body) {
+      const copy = quickComments.add(scope, item.quote, item.body, item.location)
+      editComment(copy.id)
+    } else {
+      replaceEditor({
+        id: null,
+        quote: item.quote,
+        body: '',
+        anchor: undefined,
+        location: item.location
+      })
+    }
+  }
+  const bookmark = (): void => {
+    const draft = editorRef.current
+    if (!draft) {
+      return
+    }
+    if (draft.id) {
+      toggleBookmark(draft.id)
+    } else {
+      bookmarkQuote(scope, draft.quote, draft.location)
+    }
+    closeEditor(true)
+  }
   const activePosition = editor
     ? (positions.get(editor.id ?? DRAFT_ANCHOR) ?? positions.get(DRAFT_ANCHOR))
     : undefined
@@ -151,6 +218,10 @@ export function useTerminalCommentEditing({
   return {
     editor,
     editorField,
+    jump,
+    reuse,
+    bookmark,
+    reveal: revealed ? positions.get(REVEAL) : undefined,
     positions,
     activePosition,
     isEditing: () => editorRef.current !== null,
@@ -167,11 +238,15 @@ export function TerminalQuickCommentEditor({
   field,
   style,
   onChange,
+  onBookmark,
+  pinned,
   onClose
 }: {
   editor: Editor
   field: RefObject<HTMLTextAreaElement | null>
   style?: CSSProperties
+  onBookmark: () => void
+  pinned: boolean
   onChange: (body: string) => void
   onClose: (focusTerminal: boolean) => void
 }): React.JSX.Element {
@@ -242,6 +317,7 @@ export function TerminalQuickCommentEditor({
           }}
         />
 
+        <BookmarkAction pinned={pinned} onClick={onBookmark} />
         {!dictation.dictationDisabled ? (
           <NativeChatDictationButton
             compact

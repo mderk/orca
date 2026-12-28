@@ -6,7 +6,7 @@ import {
   useSyncExternalStore,
   type RefObject
 } from 'react'
-import { MessageSquare, Mic, Pencil, Square, X } from 'lucide-react'
+import { History, MessageSquare, Mic, Square } from 'lucide-react'
 import { createDomTextSearchHighlights } from '@/lib/text-search/dom-text-search-highlights'
 import './native-chat-quick-comments.css'
 import { useQuickCommentsEnabled } from '@/components/quick-comments/use-quick-comments-enabled'
@@ -16,7 +16,14 @@ import { Button } from '@/components/ui/button'
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Textarea } from '@/components/ui/textarea'
 import { useTranslate } from '@/i18n/use-translate'
-import { quickComments, type QuickComment } from '#shared/quick-comments'
+import { CommentReview, BookmarkAction } from '@/components/quick-comments/CommentReview'
+import {
+  bookmarkQuote,
+  toggleBookmark,
+  useCommentLibrary
+} from '@/components/quick-comments/comment-library'
+import { requestNativeChatMessageReveal } from '../composer/reply/native-chat-reply-context'
+import { quickComments, type CommentLocation, type QuickComment } from '#shared/quick-comments'
 import { useNativeChatDictation } from '../composer/editor/use-native-chat-dictation'
 import type { QuotableSelection } from './SelectionAddToChatPopover'
 
@@ -26,6 +33,7 @@ type CommentEdit = {
   quote: string
   anchor?: CommentAnchor
   original?: QuickComment
+  location?: CommentLocation
 }
 
 const highlights = createDomTextSearchHighlights({
@@ -58,10 +66,12 @@ export function useStructuredChatQuickComments(
     'sessionId' | 'target' | 'isVisible' | 'isFocusedGroup'
   >,
   composerShown: boolean,
-  composerReady: boolean
+  composerReady: boolean,
+  worktreeId?: string | null
 ) {
   const enabled = useQuickCommentsEnabled()
   const scope = `chat:${JSON.stringify([
+    worktreeId,
     pane.target.kind === 'local' ? null : pane.target.environmentId,
     structuredAgentSessionDraftScopeKey(pane.sessionId)
   ])}`
@@ -91,10 +101,17 @@ export function useNativeChatQuickComments(scope: string, enabled: boolean) {
       if (!enabled || range.startContainer.parentElement?.closest('[aria-modal="true"]')) {
         return false
       }
+      const messageId = range.startContainer.parentElement
+        ?.closest('[data-native-chat-message-id]')
+        ?.getAttribute('data-native-chat-message-id')
       setSelection({
         scope,
         key: ++sequence.current,
-        edit: { quote: text, anchor: { range: range.cloneRange(), originalText: range.toString() } }
+        edit: {
+          quote: text,
+          location: messageId ? { kind: 'chat', messageId } : undefined,
+          anchor: { range: range.cloneRange(), originalText: range.toString() }
+        }
       })
       return true
     },
@@ -139,6 +156,34 @@ export function useNativeChatQuickComments(scope: string, enabled: boolean) {
         key={scope}
         scope={scope}
         triggerRef={fallbackAnchor}
+        onJump={(item) => {
+          if (
+            item.location?.kind === 'chat' &&
+            requestNativeChatMessageReveal(
+              fallbackAnchor.current,
+              { messageId: item.location.messageId },
+              { probe: false }
+            )
+          ) {
+            return true
+          }
+          const range = liveAnchor(anchors.current.get(item.id))
+          if (!range) {
+            return false
+          }
+          range.startContainer.parentElement?.scrollIntoView({ block: 'center' })
+          return true
+        }}
+        onReuse={(item) => {
+          const original = item.body
+            ? quickComments.add(scope, item.quote, item.body, item.location)
+            : undefined
+          setSelection({
+            scope,
+            key: ++sequence.current,
+            edit: { quote: item.quote, original, location: item.location }
+          })
+        }}
         onEdit={(comment) => {
           const anchor = anchors.current.get(comment.id)
           liveAnchor(anchor)?.startContainer.parentElement?.scrollIntoView({ block: 'nearest' })
@@ -170,16 +215,21 @@ export function useNativeChatQuickComments(scope: string, enabled: boolean) {
 function NativeChatQuickCommentList({
   scope,
   onEdit,
+  onJump,
+  onReuse,
   triggerRef
 }: {
   scope: string
   onEdit: (comment: QuickComment) => void
+  onReuse: (item: QuickComment) => void
+  onJump: (item: QuickComment) => boolean
   triggerRef: RefObject<HTMLButtonElement | null>
 }): React.JSX.Element | null {
   const t = useTranslate()
   const comments = useSyncExternalStore(quickComments.subscribe, () => quickComments.list(scope))
   const [open, setOpen] = useState(false)
-  if (comments.length === 0) {
+  const library = useCommentLibrary(scope)
+  if (comments.length === 0 && !library.history.length) {
     if (open) {
       setOpen(false)
     }
@@ -191,8 +241,17 @@ function NativeChatQuickCommentList({
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button ref={triggerRef} type="button" variant="ghost-muted" size="xs">
-            <MessageSquare className="size-3.5" />
-            {t('quickComments.count', 'Comments ({{count}})', { count: comments.length })}
+            {comments.length ? (
+              <>
+                <MessageSquare className="size-3.5" />
+                {t('quickComments.count', 'Comments ({{count}})', { count: comments.length })}
+              </>
+            ) : (
+              <>
+                <History />
+                {t('quickComments.history', 'History')}
+              </>
+            )}
           </Button>
         </PopoverTrigger>
         <PopoverContent
@@ -200,7 +259,7 @@ function NativeChatQuickCommentList({
           side="top"
           className={panelWidth}
           data-focus-behavior="page"
-          aria-label={t('quickComments.label', 'Comments for your next message')}
+          aria-label={t('quickComments.title', 'Quick Comments')}
           onCloseAutoFocus={(event) => {
             // An Edit press may already have handed focus to the anchored editor.
             if (document.activeElement?.closest('[data-native-chat-quick-comment-editor]')) {
@@ -209,45 +268,23 @@ function NativeChatQuickCommentList({
           }}
           scrollable
         >
-          <div className="p-3">
-            <p className="mb-2 text-xs text-muted-foreground">
-              {t('quickComments.label', 'Comments for your next message')}
-            </p>
-            <ul className="grid gap-2">
-              {comments.map((comment) => (
-                <li key={comment.id} className="rounded-md border border-border p-2">
-                  <CommentQuote quote={comment.quote} />
-                  <div className="mt-1 flex items-start gap-1">
-                    <p className="min-w-0 flex-1 text-sm break-words whitespace-pre-wrap">
-                      {comment.body}
-                    </p>
-                    <Button
-                      type="button"
-                      variant="ghost-muted"
-                      size="icon-xs"
-                      aria-label={t('quickComments.edit', 'Edit comment')}
-                      title={t('quickComments.edit', 'Edit comment')}
-                      onClick={() => {
-                        setOpen(false)
-                        onEdit(comment)
-                      }}
-                    >
-                      <Pencil className="size-3.5" />
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="ghost-muted-destructive"
-                      size="icon-xs"
-                      aria-label={t('quickComments.remove', 'Remove comment')}
-                      title={t('quickComments.remove', 'Remove comment')}
-                      onClick={() => quickComments.remove(scope, comment.id)}
-                    >
-                      <X className="size-3.5" />
-                    </Button>
-                  </div>
-                </li>
-              ))}
-            </ul>
+          <div className="grid gap-2 p-2">
+            <CommentReview
+              scope={scope}
+              library={library}
+              comments={comments}
+              onEdit={(item) => {
+                setOpen(false)
+                onEdit(item)
+              }}
+              onJump={onJump}
+              onReuse={(item) => {
+                setOpen(false)
+                onReuse(item)
+              }}
+              onRemove={(id) => quickComments.remove(scope, id)}
+              onClose={() => setOpen(false)}
+            />
           </div>
         </PopoverContent>
       </Popover>
@@ -269,6 +306,7 @@ function NativeChatQuickCommentEditor({
   onSaved: (id: string, anchor: CommentAnchor) => void
 }): React.JSX.Element {
   const t = useTranslate()
+  const library = useCommentLibrary(scope)
   const inputRef = useRef<HTMLTextAreaElement>(null)
   const savedRef = useRef(edit.original)
   const [body, setBody] = useState(edit.original?.body ?? '')
@@ -305,7 +343,7 @@ function NativeChatQuickCommentEditor({
       quickComments.edit(scope, saved.id, normalized)
       savedRef.current = quickComments.list(scope).find((entry) => entry.id === saved.id)
     } else {
-      const comment = quickComments.add(scope, edit.quote, normalized)
+      const comment = quickComments.add(scope, edit.quote, normalized, edit.location)
       savedRef.current = comment
       if (edit.anchor) {
         onSaved(comment.id, edit.anchor)
@@ -388,7 +426,19 @@ function NativeChatQuickCommentEditor({
                 <Mic className="size-3.5" />
               )}
             </Button>
-            <div className="flex gap-1">
+            <div className="flex items-center gap-1">
+              <BookmarkAction
+                pinned={!!edit.original && library.pinned.has(edit.original.id)}
+                onClick={() => {
+                  const saved = savedRef.current
+                  if (saved) {
+                    toggleBookmark(saved.id)
+                  } else {
+                    bookmarkQuote(scope, edit.quote, edit.location)
+                  }
+                  onClose()
+                }}
+              />
               <Button type="button" variant="ghost" size="xs" onClick={cancel}>
                 {t('quickComments.cancel', 'Cancel')}
               </Button>
