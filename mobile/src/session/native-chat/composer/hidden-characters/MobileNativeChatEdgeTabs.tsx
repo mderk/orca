@@ -18,7 +18,8 @@ export function MobileNativeChatEdgeTabs({
   onChangeText,
   fieldRef,
   hidden,
-  editSession
+  editSession,
+  onCommentSelection
 }: {
   value: string
   onChangeText: (text: string) => void
@@ -26,6 +27,7 @@ export function MobileNativeChatEdgeTabs({
   hidden: MobileNativeChatHiddenCharacters
   /** A queued message being edited offers no quote. */
   editSession?: object
+  onCommentSelection?: (quote: string) => void
 }): React.JSX.Element {
   const colors = useMobileColors()
   const queuedMessageStyles = useThemedStyles(queuedMessageStylesSheet)
@@ -37,6 +39,7 @@ export function MobileNativeChatEdgeTabs({
         <MobileNativeChatQuoteTab
           value={value}
           fieldRef={fieldRef}
+          onCommentSelection={onCommentSelection}
           onChangeText={(next) => onChangeText(hidden.stripEdit(value, next))}
         />
       )}

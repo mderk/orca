@@ -1,0 +1,12 @@
+{
+  "manifestVersion": 2,
+  "id": "quick-comments",
+  "name": "Quick Comments",
+  "version": "0.1.0",
+  "description": "Annotate selected passages in terminals and chats. Keep notes editable until you submit a request.",
+  "license": "MIT",
+  "engines": { "orca": ">=1.4.324" },
+  "execution": "declarative",
+  "contributes": { "quickComments": [{ "id": "selection" }] },
+  "capabilities": []
+}

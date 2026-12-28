@@ -14,6 +14,7 @@ import {
   ScrollView,
   StyleSheet,
   Text,
+  TextInput,
   View,
   type TextInstance
 } from 'react-native'
@@ -66,6 +67,7 @@ type Props = {
   rewindUnavailableMessage?: string
   editDraft?: Dispatch<SetStateAction<string>>
   onClose: () => void
+  onQuote?: (quote: string) => void
 }
 
 export function MobileNativeChatMessageActionsSheet({
@@ -73,14 +75,15 @@ export function MobileNativeChatMessageActionsSheet({
   rewindable,
   rewindUnavailableMessage,
   editDraft,
-  onClose
+  onClose,
+  onQuote
 }: Props): React.JSX.Element {
   const t = useMobileTranslation()
   const clipboard = useClipboardWriter()
   const [sheetVisible, setSheetVisible] = useState(true)
-  const [selecting, setSelecting] = useState(false)
+  const [selecting, setSelecting] = useState<'select' | 'comment' | null>(null)
   // Wait for the drawer to unmount before presenting another native modal.
-  const afterCloseAction = useRef<'select' | 'rewind' | null>(null)
+  const afterCloseAction = useRef<'select' | 'comment' | 'rewind' | null>(null)
   // Streaming updates must not reset an active native text selection.
   const [text] = useState(() =>
     mobileNativeChatDisplayCopyText(message, t('bots.chat.nothingToReport', 'Nothing to report'))
@@ -181,6 +184,15 @@ export function MobileNativeChatMessageActionsSheet({
       afterCloseAction.current = 'select'
     }
   }
+  const commentAction: ActionSheetAction | null =
+    onQuote && message.role === 'assistant' && text.trim()
+      ? {
+          id: 'commentOnPassage',
+          label: t('chat.quickComments.onPassage', 'Comment on passage'),
+          icon: MessageSquarePlus,
+          onPress: () => void (afterCloseAction.current = 'comment')
+        }
+      : null
   const fallbackAction: ActionSheetAction | null =
     fork && newChatListed
       ? {
@@ -220,8 +232,9 @@ export function MobileNativeChatMessageActionsSheet({
         onAfterClose={() => {
           const next = afterCloseAction.current
           afterCloseAction.current = null
-          if (next === 'select') {
-            return setSelecting(true)
+          if (next === 'select' || next === 'comment') {
+            setSelecting(next)
+            return
           }
           onClose()
           if (next === 'rewind') {
@@ -254,6 +267,7 @@ export function MobileNativeChatMessageActionsSheet({
                       ]
                     : []),
                   selectTextAction,
+                  ...(commentAction ? [commentAction] : []),
                   ...(fork && forkListed
                     ? [
                         {
@@ -269,25 +283,36 @@ export function MobileNativeChatMessageActionsSheet({
           }
         />
       </BottomDrawer>
-      {selecting ? <SelectTextScreen text={text} onQuote={quote} onClose={onClose} /> : null}
+      {selecting ? (
+        <SelectTextScreen
+          text={text}
+          onClose={onClose}
+          onComment={selecting === 'comment' ? onQuote : undefined}
+          onQuote={selecting === 'select' ? quote : undefined}
+        />
+      ) : null}
     </>
   )
 }
 
 function SelectTextScreen({
   text,
+  onComment,
   onQuote,
   onClose
 }: {
   text: string
   onQuote?: (quote: string) => void
   onClose: () => void
+  onComment?: (quote: string) => void
 }): React.JSX.Element {
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
   const bodyRef = useRef<TextInstance | null>(null)
   const insets = useWindowSafeAreaInsets()
+  const [selected, setSelected] = useState('')
+  const comment = t('chat.quickComments.comment', 'Comment')
   // In the web shell, system Back reaches the shell's claim stack, not this Modal: without a claim it closes the chat underneath.
   useBackClaim(() => {
     onClose()
@@ -330,11 +355,47 @@ function SelectTextScreen({
             </Pressable>
           </View>
         </View>
-        <ScrollView contentContainerStyle={styles.body}>
-          <Text ref={bodyRef} selectable style={styles.text}>
-            {text}
-          </Text>
+        <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
+          {onComment ? (
+            <TextInput
+              accessibilityLabel={t('chat.quickComments.selectPassage', 'Select a passage')}
+              style={styles.text}
+              value={text}
+              multiline
+              showSoftInputOnFocus={false}
+              scrollEnabled={false}
+              selectTextOnFocus={false}
+              underlineColorAndroid="transparent"
+              selectionColor={colors.accentBlue}
+              onChangeText={() => setSelected('')}
+              onSelectionChange={({ nativeEvent: { selection } }) =>
+                setSelected(text.slice(selection.start, selection.end).trim())
+              }
+            />
+          ) : (
+            <Text ref={bodyRef} selectable style={styles.text}>
+              {text}
+            </Text>
+          )}
         </ScrollView>
+        {onComment ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityState={{ disabled: !selected }}
+            disabled={!selected}
+            style={({ pressed }) => [
+              styles.comment,
+              !selected && styles.disabled,
+              pressed && pressedStyle
+            ]}
+            onPress={() => {
+              onClose()
+              onComment(selected)
+            }}
+          >
+            <Text style={styles.commentLabel}>{comment}</Text>
+          </Pressable>
+        ) : null}
       </View>
     </Modal>
   )
@@ -402,6 +463,9 @@ const stylesSheet = themedStyleSheet((colors) => ({
     gap: spacing.xs
   },
   quoteLabel: { color: colors.textSecondary, fontSize: typography.bodySize, fontWeight: '600' },
+  comment: { alignItems: 'center', padding: spacing.md, backgroundColor: colors.bgRaised },
+  commentLabel: { color: colors.textPrimary, fontSize: typography.bodySize, fontWeight: '600' },
+  disabled: { opacity: 0.4 },
   body: { padding: spacing.lg },
   text: { color: colors.textPrimary, fontSize: typography.bodySize, lineHeight: 22 }
 }))

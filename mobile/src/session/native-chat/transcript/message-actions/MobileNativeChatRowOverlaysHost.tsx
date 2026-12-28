@@ -50,6 +50,7 @@ export function MobileNativeChatRowOverlaysHost({
   linkOpenMode,
   rewind,
   rewindUnavailable = null,
+  onCommentQuote,
   editDraft,
   children
 }: {
@@ -61,6 +62,7 @@ export function MobileNativeChatRowOverlaysHost({
   /** The chat's "Rewind to here"; absent where it can't rewind. */
   rewind?: AgentSessionRewindSurface
   rewindUnavailable?: MobileNativeChatRewindUnavailable | null
+  onCommentQuote?: (quote: string) => void
   /** The chat composer's draft, which Select text can quote into; absent where there is no composer. */
   editDraft?: Dispatch<SetStateAction<string>>
   children?: React.ReactNode
@@ -139,13 +141,23 @@ export function MobileNativeChatRowOverlaysHost({
         message={shown.actionsFor.message}
         rewindable={shown.actionsFor.rewindable}
         rewindUnavailableMessage={unavailableLine}
+        onQuote={onCommentQuote}
         editDraft={composerPresent ? editDraft : undefined}
         onClose={close}
       />
     ) : shown?.link ? (
       <MobileLinkActionSheet url={shown.link} onClose={close} openInOrca={onOpenUrlInOrca} />
     ) : null
-  }, [shown, setShown, images, onOpenUrlInOrca, unavailableLine, editDraft, composerPresent])
+  }, [
+    shown,
+    setShown,
+    images,
+    onOpenUrlInOrca,
+    unavailableLine,
+    onCommentQuote,
+    editDraft,
+    composerPresent
+  ])
   return (
     <MobileNativeChatRowOverlaysContext.Provider value={overlays}>
       <MarkdownLinkHandlerContext.Provider value={openLink}>

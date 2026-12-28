@@ -71,6 +71,8 @@ export function MobileNativeChatComposer({
   onPickSkill,
   value,
   onChangeText,
+  hasComments = false,
+  onCommentSelection,
   onSend,
   sendSurfaceId,
   getSendCompletionGeneration,
@@ -198,8 +200,9 @@ export function MobileNativeChatComposer({
   const filesUploading = files.some((file) => file.path === null)
   const micLive = micActive || micStarting === true || micProcessing === true
   // An attachment alone is a valid send (desktop parity), so it rides even with no text.
+  const commentsCanSend = hasComments && goal.chip === null
   const canSend =
-    (value.trim().length > 0 || attachmentCount > 0) &&
+    (value.trim().length > 0 || attachmentCount > 0 || commentsCanSend) &&
     !disabled &&
     !sendDisabled &&
     !sending &&
@@ -266,6 +269,7 @@ export function MobileNativeChatComposer({
     !editSession &&
     value === '' &&
     attachmentCount === 0 &&
+    !commentsCanSend &&
     !isAttaching &&
     !micLive &&
     suggestions.length === 0
@@ -310,7 +314,9 @@ export function MobileNativeChatComposer({
         {orca.usageSheet}
         {goal.strip}
         {readOnly ? null : (
-          <MobileNativeChatEdgeTabs {...{ value, onChangeText, fieldRef, hidden, editSession }} />
+          <MobileNativeChatEdgeTabs
+            {...{ value, onChangeText, fieldRef, hidden, editSession, onCommentSelection }}
+          />
         )}
         <Animated.View style={[styles.bar, collapse.frame]} testID="native-chat-composer">
           <View
@@ -339,7 +345,12 @@ export function MobileNativeChatComposer({
                   if (readOnly || menu.submit()) {
                     return
                   }
-                  if (editSession || value.trim() !== '' || attachmentCount > 0) {
+                  if (
+                    editSession ||
+                    value.trim() !== '' ||
+                    attachmentCount > 0 ||
+                    commentsCanSend
+                  ) {
                     if (queuesAlt) {
                       steerChord.hold.spend()
                     }
@@ -403,6 +414,7 @@ export function MobileNativeChatComposer({
                 <MobileNativeChatComposerSendSlot
                   {...{ value, draftScopeKey, attachmentCount, followUp, canSend, sending, stop }}
                   {...{ mic, micLive, sendDisabled, steerChord, steerHead: headChord }}
+                  hasComments={commentsCanSend}
                   attaching={isAttaching || filesUploading || micLive}
                   onSend={(intent, keepFocus) => void handleSend(intent, keepFocus)}
                   onWidth={collapse.onSlotWidth}

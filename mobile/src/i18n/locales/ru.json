@@ -1977,6 +1977,15 @@
       "earlierMessages": "Предыдущие сообщения",
       "notCarriedOver": "Не перенесены",
       "carriedOver": "Перенесены"
+    },
+    "quickComments": {
+      "comment": "Комментарий",
+      "edit": "Редактировать комментарий",
+      "onPassage": "Прокомментировать фрагмент",
+      "pending": "Комментарии ({{count}})",
+      "remove": "Удалить комментарий",
+      "selectPassage": "Выберите фрагмент",
+      "waiting": "Комментарии можно отправить после подключения к хосту и доставки предыдущих сообщений."
     }
   },
   "common": {
@@ -2020,7 +2029,8 @@
     "loading": "Загрузка…",
     "listSeparator": ", ",
     "listAnd": "{{head}} и {{last}}",
-    "listOr": "{{head}} или {{last}}"
+    "listOr": "{{head}} или {{last}}",
+    "send": "Отправить"
   },
   "components": {
     "accountsSnapshot": {
@@ -5420,7 +5430,17 @@
       "inputLabel": "Ввод в терминал"
     },
     "terminalSelection": {
-      "selectAll": "Выбрать всё"
+      "selectAll": "Выбрать всё",
+      "comment": "Комментировать"
+    },
+    "quickComments": {
+      "agentNotReady": "Переключитесь на агента, у которого открыто поле ввода и нет активной задачи.",
+      "commandsUseTerminal": "Выполняйте команды, начинающиеся с /, в терминале.",
+      "openTerminalPrompt": "Отправить с комментариями",
+      "promptTooLarge": "Сократите запрос или комментарии перед отправкой.",
+      "reviewTerminalInput": "Не удалось подтвердить отправку запроса. Проверьте терминал перед повторной попыткой.",
+      "terminalPromptPlaceholder": "Введите запрос",
+      "terminalPromptTitle": "Запрос с комментариями"
     }
   },
   "settings": {

@@ -40,6 +40,7 @@ export type NativeChatComposerFieldProps = {
   activeSuggestion: number
   notices: readonly NativeChatComposerNotice[]
   imageAttachments: readonly NativeChatComposerImageAttachment[]
+  commentAttachment?: React.ReactElement | null
   /** A structured chat numbers its images, as its chips in the prompt read. */
   numberImages?: boolean
   acceptsImages?: boolean

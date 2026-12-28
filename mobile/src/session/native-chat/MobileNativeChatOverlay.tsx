@@ -38,6 +38,10 @@ import type { MobileNativeChatHostOutage } from './status/mobile-native-chat-hos
 import { MobileMarkdownLinksContext } from '../../components/markdown/links/mobile-markdown-links-context'
 import type { ConnectionState } from '../../transport/connection/connection-state'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
+import { quickCommentsEnabled } from '../../../../src/shared/quick-comments-mobile'
+import { isBotGroupMemberSession } from '../../../../src/shared/bots/groups/bot-group'
+import type { MobileQuickCommentQuote } from '../../quick-comments/MobileQuickComments'
+import { useMobileNativeChatConversationState } from './conversation/use-mobile-native-chat-conversation-state'
 
 export type MobileNativeChatOverlayProps = {
   controller: MobileNativeChatController
@@ -247,6 +251,23 @@ export function MobileNativeChatOverlayContent({
     ]
   )
   const continueFailed = sendErrorMessage === null && continuation?.failed === true
+  const [commentQuote, setCommentQuote] =
+    useMobileNativeChatConversationState<MobileQuickCommentQuote>({
+      surfaceId: sendSurfaceId,
+      sessionId
+    })
+  const quoteSequence = useRef(0)
+  const openComment = useCallback(
+    (quote: string) => {
+      setCommentQuote({ quote, token: ++quoteSequence.current })
+    },
+    [setCommentQuote]
+  )
+  const dismissComment = useCallback(() => setCommentQuote(null), [setCommentQuote])
+  const commentsAvailable =
+    quickCommentsEnabled &&
+    Boolean(controller.chatDraftKey && sessionId) &&
+    !isBotGroupMemberSession(sessionId)
   const chat = (
     <MobileNativeChatRowOverlaysHost
       conversation={{ surfaceId: sendSurfaceId, sessionId }}
@@ -255,6 +276,7 @@ export function MobileNativeChatOverlayContent({
       linkOpenMode={linkOpenMode}
       rewind={controller.nativeChatRewind}
       rewindUnavailable={controller.nativeChatRewindUnavailable}
+      onCommentQuote={commentsAvailable ? openComment : undefined}
       editDraft={controller.chatDraftKey ? controller.setChatComposerText : undefined}
     >
       <MobileMarkdownLinksContext.Provider value={markdownLinks}>
@@ -333,6 +355,9 @@ export function MobileNativeChatOverlayContent({
                       imagePreviewsByMessageId={controller.chatImagePreviewsByMessageId}
                       composerScopeKey={controller.chatComposerScopeKey}
                       draftKey={controller.chatDraftKey}
+                      commentQuote={commentQuote}
+                      onCommentSelection={commentsAvailable ? openComment : undefined}
+                      dismissComment={dismissComment}
                       onComposerTextChange={controller.setChatComposerText}
                       onAttachImage={
                         controller.nativeChatAcceptsImages

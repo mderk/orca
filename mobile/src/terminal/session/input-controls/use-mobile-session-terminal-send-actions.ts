@@ -22,6 +22,7 @@ import { useTerminalTextFieldSubmitBinding } from '../../live-input/use-terminal
 import { useAgentSendKeyboardDismissal } from './use-agent-send-keyboard-dismissal'
 import type { TerminalLiveInputSender } from '../../live-input/terminal-live-input-sender'
 import { useOptionalHostProtocolGates } from '../../../components/host-connection/host-protocol-gates-context'
+import { useMobileTerminalQuickCommentSend } from './use-mobile-terminal-quick-comment-send'
 import { classifyPredictiveInput } from '../../../../../src/shared/terminal/predictive-echo/policy'
 
 export function useMobileSessionTerminalSendActions(
@@ -63,6 +64,7 @@ export function useMobileSessionTerminalSendActions(
   const { scheduleDelayedAction, showToast } = scope.feedback
   const { terminalScrollOnUserInput } = scope.hostSettings
   const hostPlatform = useOptionalHostProtocolGates()?.hostPlatform
+  const quickCommentSend = useMobileTerminalQuickCommentSend(scope)
   const predictiveSeqRef = useRef(0)
   const TERMINAL_KEYBOARD_DISMISS_ACTION_SHEET_FALLBACK_MS = 450
 
@@ -303,6 +305,7 @@ export function useMobileSessionTerminalSendActions(
     dismissSoftwareKeyboard,
     dismissKeyboardAfterAgentSend,
     bindLiveInputField,
-    submitLiveInput
+    submitLiveInput,
+    ...quickCommentSend
   }
 }

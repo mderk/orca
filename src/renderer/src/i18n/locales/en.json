@@ -27298,6 +27298,24 @@
           "stop": "Stop",
           "stopAndClose": "Stop and close"
         }
+      },
+      "quickComments": {
+        "copied": "Comments copied",
+        "copy": "Copy",
+        "editor": "Comment on selected text",
+        "done": "Done",
+        "count": "Comments ({{count}})",
+        "unknown": "Check the terminal. The paste may have completed.",
+        "submitted": "Waiting for the prompt to appear in the agent history.",
+        "unconfirmed": "The submitted prompt has yet to be verified.",
+        "reattach": "Attach again",
+        "check": "Check history",
+        "prompt": "Next prompt",
+        "promptPlaceholder": "Optional next prompt",
+        "slash": "Use slash commands from the terminal.",
+        "promptRequired": "Return to the agent, move the cursor to the end of the prompt and press Enter. Your comments are saved.",
+        "refused": "Could not verify an active agent input. Comments were kept.",
+        "send": "Send with comments"
       }
     },
     "crash": {
@@ -37078,6 +37096,32 @@
       "recordsUnreadable": "Orca couldn’t read this repository’s worktree records at {{path}}. Make sure the folder is reachable, then check again.",
       "failed": "Orca couldn’t check whether this project has workspaces inside WSL."
     }
+  },
+  "quickComments": {
+    "storageError": "Could not save comments on this device.",
+    "pin": "Bookmark selection",
+    "unpin": "Remove bookmark",
+    "other": "Another session",
+    "sent": "Sent",
+    "unknown": "Delivery unconfirmed",
+    "bookmark": "Bookmark",
+    "jump": "Go to selection",
+    "queue": "Pending ({{count}})",
+    "history": "History",
+    "missing": "Original unavailable. Showing the saved quote.",
+    "reuse": "Use in next message",
+    "sendPending": "Wait for the current message to be accepted.",
+    "count": "Comments ({{count}})",
+    "edit": "Edit comment",
+    "remove": "Remove comment",
+    "finishDictation": "Finish dictation",
+    "dictate": "Dictate comment",
+    "comment": "Comment",
+    "placeholder": "Add a comment…",
+    "cancel": "Cancel",
+    "done": "Done",
+    "title": "Quick Comments",
+    "contribution": "Annotate selected text in terminals and chats."
   },
   "startPage": {
     "searchingFor": "Searching for “{{query}}”…",

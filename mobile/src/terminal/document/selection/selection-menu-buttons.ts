@@ -23,6 +23,17 @@ export function startSelectionMenuButtons(scope: TerminalDocumentScope) {
       cancelSelect(scope)
     }
   })
+  scope.btnComment?.addEventListener('click', (event) => {
+    event.preventDefault()
+    event.stopPropagation()
+    if (!scope.interactionActive || scope.selMode !== 'select') {
+      return
+    }
+    const text = scope.term?.getSelection?.()
+    if (text?.trim()) {
+      notify(scope, { type: 'comment-selection', text })
+    }
+  })
   scope.btnSelAll!.addEventListener('click', function (e) {
     e.preventDefault()
     e.stopPropagation()

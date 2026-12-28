@@ -10,7 +10,10 @@ import {
   type MobileNativeChatSendOutcome
 } from '../../composer/delivery/mobile-native-chat-send'
 import type { CatalogCommandDelivery } from '../../../../../../src/shared/agent-session/options/catalog-providers/agent-session-option-catalog-types'
-import { isSlashCommandDraft } from '../../../../../../src/shared/native-chat/input/commands/native-chat-slash-commands'
+import {
+  isSlashCommandDraft,
+  type NativeChatSendClassification
+} from '../../../../../../src/shared/native-chat/input/commands/native-chat-slash-commands'
 import { healMobileNativeChatStaleInput } from '../../composer/delivery/mobile-native-chat-stale-input'
 import { classifyMobileNativeChatSend } from '../../composer/delivery/mobile-native-chat-send-classification'
 import { readMobileNativeChatSkillOrigin } from '../../composer/drafts/mobile-native-chat-draft-store'
@@ -27,6 +30,37 @@ import type { MobileNativeChatSendOrigin } from './mobile-native-chat-pending-ec
 import * as sendCopy from '../../composer/delivery/use-mobile-native-chat-unconfirmed-sends'
 import type { MobileNativeChatLaunchDraftSeed } from '../../composer/drafts/use-mobile-native-chat-launch-draft-seed'
 import { buildNativeChatPasteBytes } from '../../../../../../src/shared/native-chat/input/composer/native-chat-paste-bytes'
+import { quickComments } from '../../../../../../src/shared/quick-comments'
+import { normalizeNativeChatUserText } from '../../../../../../src/shared/native-chat/transcript/images/native-chat-image-transcript-markers'
+
+function prepareTerminalChatMessage(
+  origin: MobileNativeChatSendOrigin,
+  text: string,
+  classification: NativeChatSendClassification,
+  intent: MobileNativeChatSendIntent | undefined
+) {
+  const scope = origin.pendingKey === null ? null : 'chat:' + origin.pendingKey
+  if (
+    classification !== 'chat' ||
+    !scope ||
+    intent?.quickCommentScope !== scope ||
+    intent.queued ||
+    intent.goal ||
+    intent.message ||
+    origin.draftQuestion
+  ) {
+    return { origin, text }
+  }
+  const prepared = quickComments.prepare(scope, text)
+  return {
+    origin:
+      prepared.text === text
+        ? origin
+        : { ...origin, normalizedText: normalizeNativeChatUserText(prepared.text) },
+    text: prepared.text,
+    onRecorded: prepared.acknowledge
+  }
+}
 
 export type MobileNativeChatMessageSend = {
   send: (text: string, images?: string[]) => Promise<boolean>
@@ -131,10 +165,16 @@ export function useMobileNativeChatMessageSend(args: {
       }
       const seededLaunchDraft = readSeededLaunchDraftSeed()
       const classification = classifyMobileNativeChatSend(agent, text, skillOrigin)
+      const {
+        origin: outgoingOrigin,
+        text: outgoingText,
+        onRecorded
+      } = prepareTerminalChatMessage(origin, text, classification, intent)
       // Saved in the same write as the clear, so a kill before the outcome cannot lose the text.
       const inFlightId = owner.owned
-        ? beginMobileNativeChatInFlightSend(origin, 'terminal', draftText, {
+        ? beginMobileNativeChatInFlightSend(outgoingOrigin, 'terminal', draftText, {
             command: classification !== 'chat',
+            onRecorded,
             intent
           })
         : null
@@ -187,8 +227,8 @@ export function useMobileNativeChatMessageSend(args: {
         : await sendMobileNativeChatMessageWithOutcome({
             client,
             terminal: handle,
-            text: buildNativeChatPasteBytes(text),
-            ...(images?.length && !text ? { submitsPrompt: true as const } : {}),
+            text: buildNativeChatPasteBytes(outgoingText),
+            ...(images?.length && !outgoingText ? { submitsPrompt: true as const } : {}),
             ...(resolvedLaunchDraft ? { resolvedLaunchDraft } : {}),
             deadline,
             ...(mobileClient ? { mobileClient } : {})
@@ -197,8 +237,8 @@ export function useMobileNativeChatMessageSend(args: {
         if (classification === 'chat') {
           // Lost acknowledgement proves no failure; wait for the transcript, then hand back text it never showed.
           holdUnconfirmedSend(
-            origin,
-            text,
+            outgoingOrigin,
+            outgoingText,
             () => {
               // A TUI holds a mid-turn send with no transcript row until the turn ends, so its absence proves nothing.
               if (!owner.owned || origin.queuedDuringWorkingEpoch !== undefined) {
@@ -226,7 +266,10 @@ export function useMobileNativeChatMessageSend(args: {
         return 'rejected'
       }
       if (classification === 'chat') {
-        acceptSend(origin, text, images)
+        if (!inFlightId) {
+          onRecorded?.()
+        }
+        acceptSend(outgoingOrigin, outgoingText, images)
       } else if (recordControlSend) {
         // The session-option catalog can recognize controls omitted from the
         // autocomplete catalog (for example Claude `/model` and `/fast`).
