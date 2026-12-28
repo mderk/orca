@@ -6,7 +6,7 @@ import {
   useSyncExternalStore,
   type RefObject
 } from 'react'
-import { History, MessageSquare, Mic, Square } from 'lucide-react'
+import { MessageSquare, Mic, Square } from 'lucide-react'
 import { createDomTextSearchHighlights } from '@/lib/text-search/dom-text-search-highlights'
 import './native-chat-quick-comments.css'
 import { useQuickCommentsEnabled } from '@/components/quick-comments/use-quick-comments-enabled'
@@ -241,17 +241,10 @@ function NativeChatQuickCommentList({
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button ref={triggerRef} type="button" variant="ghost-muted" size="xs">
-            {comments.length ? (
-              <>
-                <MessageSquare className="size-3.5" />
-                {t('quickComments.count', 'Comments ({{count}})', { count: comments.length })}
-              </>
-            ) : (
-              <>
-                <History />
-                {t('quickComments.history', 'History')}
-              </>
-            )}
+            <MessageSquare className="size-3.5" />
+            {comments.length
+              ? t('quickComments.count', 'Comments ({{count}})', { count: comments.length })
+              : t('quickComments.title', 'Quick Comments')}
           </Button>
         </PopoverTrigger>
         <PopoverContent

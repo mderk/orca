@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { History, MessageSquare } from 'lucide-react'
+import { MessageSquare } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { CommentReview } from '@/components/quick-comments/CommentReview'
@@ -63,7 +63,6 @@ export function TerminalQuickCommentsReview({
   const title = t('components.terminal.quickComments.count', 'Comments ({{count}})', {
     count: comments.length
   })
-  const history = t('quickComments.history', 'History')
   const [checking, setChecking] = useState(false)
   const [checked, setChecked] = useState(false)
   const slash = prompt.trimStart().startsWith('/')
@@ -75,16 +74,10 @@ export function TerminalQuickCommentsReview({
             type="button"
             size="xs"
             variant="outline"
-            aria-label={comments.length ? title : history}
+            aria-label={comments.length ? title : t('quickComments.title', 'Quick Comments')}
           >
-            {comments.length ? (
-              <>
-                <MessageSquare />
-                {comments.length}
-              </>
-            ) : (
-              <History />
-            )}
+            <MessageSquare />
+            {comments.length || null}
           </Button>
         </PopoverTrigger>
         <PopoverContent

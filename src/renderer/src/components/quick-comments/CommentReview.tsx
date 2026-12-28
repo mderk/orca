@@ -135,6 +135,7 @@ export function CommentReview({
           disabled={!library.history.length}
           onClick={() => setPast(true)}
         >
+          <Clock />
           {t('quickComments.history', 'History')}
         </Button>
         <div className="ml-auto">
