@@ -84,8 +84,8 @@ export function createQuickComments() {
     }
   }
 
-  function prepare(scope: string, prompt: string) {
-    const items = list(scope)
+  function prepare(scope: string, prompt: string, pending?: ReadonlySet<QuickComment>) {
+    const items = pending ? list(scope).filter((item) => !pending.has(item)) : list(scope)
     if (!items.length || prompt.trimStart().startsWith('/')) {
       return { text: prompt, acknowledge: () => {} }
     }
