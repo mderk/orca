@@ -7,7 +7,7 @@ import {
   type RefObject
 } from 'react'
 import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
-import { MessageSquare, Mic, Square } from 'lucide-react'
+import { MessageSquare, Mic, Quote, Square } from 'lucide-react'
 import { commentLocation, liveAnchor, type CommentAnchor } from './NativeChatCommentMarks'
 import { useQuickCommentsEnabled } from '@/components/quick-comments/use-quick-comments-enabled'
 import { structuredAgentSessionDraftScopeKey } from '@/store/native-chat/drafts/native-chat-draft-scope'
@@ -25,10 +25,11 @@ import {
 import { requestNativeChatMessageReveal } from '../composer/reply/native-chat-reply-context'
 import { quickComments, type CommentLocation, type QuickComment } from '#shared/quick-comments'
 import { useNativeChatDictation } from '../composer/editor/use-native-chat-dictation'
-import type { QuotableSelection } from './SelectionAddToChatPopover'
+import type { NativeChatCommentSelection } from './NativeChatSelectionQuote'
 
 type CommentEdit = {
   quote: string
+  addToChat?: () => boolean
   anchor?: CommentAnchor
   original?: QuickComment
   location?: CommentLocation
@@ -95,7 +96,7 @@ export function useNativeChatQuickComments(
     edit: CommentEdit
   } | null>(null)
   const openSelection = useCallback(
-    ({ text, range }: QuotableSelection): boolean => {
+    ({ text, range, addToChat }: NativeChatCommentSelection): boolean => {
       if (!enabled || range.startContainer.parentElement?.closest('[aria-modal="true"]')) {
         return false
       }
@@ -104,6 +105,7 @@ export function useNativeChatQuickComments(
         key: ++sequence.current,
         edit: {
           quote: text,
+          addToChat,
           location: commentLocation(range, text),
           anchor: { range: range.cloneRange(), originalText: range.toString() }
         }
@@ -371,7 +373,21 @@ function NativeChatQuickCommentEditor({
         data-focus-behavior="page"
       >
         <div className="grid gap-2 p-3">
-          <CommentQuote quote={edit.quote} />
+          <div className="flex items-start justify-between gap-2">
+            <CommentQuote quote={edit.quote} />
+            <BookmarkAction
+              pinned={!!edit.original && library.pinned.has(edit.original.id)}
+              onClick={() => {
+                const saved = savedRef.current
+                if (saved) {
+                  toggleBookmark(saved.id)
+                } else {
+                  bookmarkQuote(scope, edit.quote, edit.location)
+                }
+                onClose()
+              }}
+            />
+          </div>
           <Textarea
             ref={inputRef}
             className="resize-y"
@@ -398,35 +414,39 @@ function NativeChatQuickCommentEditor({
               }
             }}
           />
-          <div className="flex items-center justify-between gap-2">
-            <Button
-              type="button"
-              variant="ghost-muted"
-              size="icon-xs"
-              disabled={dictation.dictationDisabled}
-              aria-label={micLabel}
-              title={micLabel}
-              onClick={dictation.toggleDictation}
-            >
-              {dictation.isDictating ? (
-                <Square className="size-3.5" />
-              ) : (
-                <Mic className="size-3.5" />
-              )}
-            </Button>
-            <div className="flex items-center gap-1">
-              <BookmarkAction
-                pinned={!!edit.original && library.pinned.has(edit.original.id)}
+          <div className="flex flex-wrap items-center gap-1">
+            {edit.addToChat && !body.trim() ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                disabled={dictation.isDictating}
                 onClick={() => {
-                  const saved = savedRef.current
-                  if (saved) {
-                    toggleBookmark(saved.id)
-                  } else {
-                    bookmarkQuote(scope, edit.quote, edit.location)
+                  if (edit.addToChat?.()) {
+                    cancel()
                   }
-                  onClose()
                 }}
-              />
+              >
+                <Quote />
+                {t('components.native-chat.addSelectionToChat', 'Add to Chat')}
+              </Button>
+            ) : null}
+            <div className="ml-auto flex items-center gap-1">
+              <Button
+                type="button"
+                variant="ghost-muted"
+                size="icon-xs"
+                disabled={dictation.dictationDisabled}
+                aria-label={micLabel}
+                title={micLabel}
+                onClick={dictation.toggleDictation}
+              >
+                {dictation.isDictating ? (
+                  <Square className="size-3.5" />
+                ) : (
+                  <Mic className="size-3.5" />
+                )}
+              </Button>
               <Button type="button" variant="ghost" size="xs" onClick={cancel}>
                 {t('quickComments.cancel', 'Cancel')}
               </Button>
