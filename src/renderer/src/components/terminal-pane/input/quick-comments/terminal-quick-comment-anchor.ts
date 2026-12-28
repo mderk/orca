@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent, useState } from 'react'
+import { useEffect, useEffectEvent } from 'react'
 import type { IMarker, Terminal } from '@xterm/xterm'
 import type { ManagedPane } from '@/lib/pane-manager/pane-manager-types'
 import { getTerminalBufferPositionForMouseEvent } from '../pointer/terminal-mouse-buffer-position'
@@ -10,97 +10,8 @@ export type TerminalCommentAnchor = {
   row: number
   endRow: number
   col: number
-  cols: number
+  endCol: number
   line: string
-}
-
-type Point = { x: number; top: number; bottom: number; height: number }
-
-function samePositions(left: Map<string, Point>, right: Map<string, Point>): boolean {
-  return (
-    left.size === right.size &&
-    [...left].every(([id, point]) => {
-      const match = right.get(id)
-      return (
-        match &&
-        match.x === point.x &&
-        match.top === point.top &&
-        match.bottom === point.bottom &&
-        match.height === point.height
-      )
-    })
-  )
-}
-
-export function useTerminalCommentPositions(
-  { terminal, container }: ManagedPane,
-  anchors: ReadonlyMap<string, TerminalCommentAnchor>,
-  visible: boolean
-): ReadonlyMap<string, Point> {
-  const [positions, setPositions] = useState<Map<string, Point>>(() => new Map())
-
-  useEffect(() => {
-    if (!visible || !anchors.size) {
-      return
-    }
-
-    let frame: number | undefined
-    const refresh = (): void => {
-      frame = undefined
-      const screen = terminal.element?.querySelector('.xterm-screen')?.getBoundingClientRect()
-      const next = new Map<string, Point>()
-      if (screen && screen.width > 0 && screen.height > 0) {
-        const bounds = container.getBoundingClientRect()
-        const buffer = terminal.buffer.active
-        for (const [id, anchor] of anchors) {
-          const row = anchor.marker?.line ?? anchor.row
-          const visibleRow = row - buffer.viewportY
-          if (
-            anchor.buffer !== buffer.type ||
-            anchor.cols !== terminal.cols ||
-            visibleRow < 0 ||
-            visibleRow >= terminal.rows ||
-            buffer.getLine(row)?.translateToString(true) !== anchor.line
-          ) {
-            continue
-          }
-          const height = screen.height / terminal.rows
-          const top = screen.top - bounds.top + visibleRow * height
-          next.set(id, {
-            x: Math.round(screen.left - bounds.left + (anchor.col * screen.width) / terminal.cols),
-            top: Math.round(top),
-            bottom: Math.round(top + (anchor.endRow - anchor.row + 1) * height),
-            height
-          })
-        }
-      }
-      setPositions((previous) => (samePositions(previous, next) ? previous : next))
-    }
-    const queueRefresh = (): void => {
-      if (frame === undefined) {
-        frame = window.requestAnimationFrame(refresh)
-      }
-    }
-    const events = [
-      terminal.onScroll(queueRefresh),
-      terminal.onRender(queueRefresh),
-      terminal.onResize(queueRefresh),
-      terminal.buffer.onBufferChange(queueRefresh)
-    ]
-    const resize = new ResizeObserver(queueRefresh)
-    resize.observe(container)
-    queueRefresh()
-    return () => {
-      if (frame !== undefined) {
-        window.cancelAnimationFrame(frame)
-      }
-      for (const event of events) {
-        event.dispose()
-      }
-      resize.disconnect()
-    }
-  }, [terminal, container, anchors, visible])
-  return positions
 }
 
 type Cell = { x: number; y: number }
@@ -123,7 +34,7 @@ function readTerminalCommentAnchor(terminal: Terminal, range: Range): TerminalCo
     row,
     endRow: range.end.y,
     col: range.start.x,
-    cols: terminal.cols,
+    endCol: range.start.y === range.end.y ? range.end.x : terminal.cols,
     line
   }
 }
