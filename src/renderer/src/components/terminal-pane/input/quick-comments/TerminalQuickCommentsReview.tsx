@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { MessageSquare, Trash2, X } from 'lucide-react'
+import { Clock, MessageSquare, Trash2, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
@@ -16,6 +16,7 @@ type Props = {
   prompt: string
   setPrompt: (prompt: string) => void
   pasting: boolean
+  pendingItems: ReadonlySet<QuickComment>
   pending: boolean
   submitted: boolean
   pasteStatus: 'pasted' | 'refused' | 'unknown' | null
@@ -38,6 +39,7 @@ export function TerminalQuickCommentsReview({
   setPrompt,
   pasting,
   pending,
+  pendingItems,
   submitted,
   pasteStatus,
   onCheck,
@@ -94,7 +96,12 @@ export function TerminalQuickCommentsReview({
                 <TooltipContent>{close}</TooltipContent>
               </Tooltip>
             </div>
-            <CommentList comments={comments} onEdit={onEdit} onRemove={onRemove} />
+            <CommentList
+              pendingItems={pendingItems}
+              comments={comments}
+              onEdit={onEdit}
+              onRemove={onRemove}
+            />
             {pending ? (
               <>
                 <p className="text-xs text-muted-foreground" role="status">
@@ -255,16 +262,26 @@ function CommentPrompt({
 }
 
 function CommentList({
+  pendingItems,
   comments,
   onEdit,
   onRemove
-}: Pick<Props, 'comments' | 'onEdit' | 'onRemove'>): React.JSX.Element {
+}: Pick<Props, 'pendingItems' | 'comments' | 'onEdit' | 'onRemove'>): React.JSX.Element {
   const t = useTranslate()
   const remove = t('components.terminal.quickComments.remove', 'Remove comment')
   return (
     <ul className="scrollbar-sleek grid max-h-44 gap-1 overflow-y-auto">
       {comments.map((comment) => (
         <li key={comment.id} className="flex items-center gap-1">
+          {pendingItems.has(comment) ? (
+            <Clock
+              className="size-3 shrink-0 text-muted-foreground"
+              aria-label={t(
+                'components.terminal.quickComments.submitted',
+                'Waiting for the prompt to appear in the agent history.'
+              )}
+            />
+          ) : null}
           <button
             type="button"
             className="grid min-w-0 flex-1 rounded-md p-1.5 text-left hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring"
