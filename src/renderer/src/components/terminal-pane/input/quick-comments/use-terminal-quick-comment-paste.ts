@@ -1,4 +1,8 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
+import { toast } from 'sonner'
+import { useTranslate } from '@/i18n/use-translate'
+import { readTerminalComposerDraft } from '../../chat/terminal-composer-draft-read'
+import { hasPendingTerminalImeComposition } from '../ime/terminal-ime-composition-route'
 import { quickComments } from '#shared/quick-comments'
 import { makePaneKey } from '#shared/workspace-layout/stable-pane-id'
 import type { ManagedPane } from '@/lib/pane-manager/pane-manager-types'
@@ -11,6 +15,7 @@ import {
 
 type PendingPaste = {
   delivery: TerminalCommentDelivery
+  submitted: boolean
   acknowledge: () => void
   updatedAt: number
 }
@@ -39,6 +44,7 @@ export function useTerminalQuickCommentPaste({
   scope,
   sessionId,
   status,
+  hasComments,
   show,
   getPtyId,
   onAcknowledged,
@@ -48,13 +54,15 @@ export function useTerminalQuickCommentPaste({
   tabId: string
   worktreeId: string
   scope: string
-  sessionId: string
-  status: { updatedAt: number }
+  sessionId: string | null
+  hasComments: boolean
+  status: { updatedAt: number; state: string; restoredUnconfirmed?: boolean } | undefined
   show: boolean
   getPtyId: () => string | null
   onAcknowledged: () => void
   onPasted: () => void
 }) {
+  const t = useTranslate()
   const [prompt, setPrompt] = useState('')
   const [pasting, setPasting] = useState(false)
   const [pending, setPending] = useState<PendingPaste | null>(
@@ -85,17 +93,20 @@ export function useTerminalQuickCommentPaste({
     },
     [onAcknowledged, scope]
   )
+  const updatedAt = status?.updatedAt ?? 0
   useEffect(() => {
-    if (!pending || status.updatedAt <= pending.updatedAt) {
+    if (!pending || updatedAt <= pending.updatedAt) {
       return
     }
     const timer = window.setTimeout(() => void checkDelivery(pending).catch(() => {}), 600)
     return () => window.clearTimeout(timer)
-  }, [pending, status.updatedAt, checkDelivery])
+  }, [pending, updatedAt, checkDelivery])
 
-  const paste = async (): Promise<void> => {
+  const paste = async (submit: boolean): Promise<void> => {
     const ptyId = getPtyId()
     if (
+      !sessionId ||
+      !status ||
       !ptyId ||
       prompt.trimStart().startsWith('/') ||
       pasteAttempts.has(scope) ||
@@ -110,10 +121,15 @@ export function useTerminalQuickCommentPaste({
     const paneKey = makePaneKey(tabId, pane.leafId)
     setPasting(true)
     setPasteStatus(null)
+    let interrupted = false
+    const input = pane.terminal.onData(() => {
+      interrupted = true
+    })
     const getCurrent = (): boolean => {
       const state = useAppStore.getState()
       const current = state.agentStatusByPaneKey.get(paneKey)
       return (
+        !interrupted &&
         visibleRef.current &&
         pane.container.isConnected &&
         getPtyId() === ptyId &&
@@ -129,11 +145,25 @@ export function useTerminalQuickCommentPaste({
       scope,
       async () => {
         const result = await pasteQuickCommentsToTerminal(
-          { worktreeId, tabId, leafId: pane.leafId, ptyId, sessionId, getCurrent },
+          {
+            worktreeId,
+            tabId,
+            leafId: pane.leafId,
+            ptyId,
+            sessionId,
+            getCurrent,
+            submit,
+            empty: () => readTerminalComposerDraft(pane.terminal) === ''
+          },
           prepared.text,
           (delivery) => {
             const receipt = delivery
-              ? { delivery, acknowledge: prepared.acknowledge, updatedAt: status.updatedAt }
+              ? {
+                  delivery,
+                  submitted: submit,
+                  acknowledge: prepared.acknowledge,
+                  updatedAt: status.updatedAt
+                }
               : null
             if (receipt) {
               pendingPastes.set(scope, receipt)
@@ -144,12 +174,75 @@ export function useTerminalQuickCommentPaste({
           }
         )
         setPasteStatus(result)
-        if (result === 'pasted' && getCurrent()) {
+        if (result === 'refused' && submit) {
+          toast.error(
+            t(
+              'components.terminal.quickComments.refused',
+              'Could not verify an active agent input. Comments were kept.'
+            )
+          )
+        }
+        if (result === 'pasted' && visibleRef.current && !interrupted) {
           onPasted()
         }
       },
-      () => setPasting(false)
+      () => {
+        input.dispose()
+        setPasting(false)
+      }
     )
+  }
+
+  const onEnter = useEffectEvent((event: KeyboardEvent) => {
+    if (
+      event.key !== 'Enter' ||
+      event.defaultPrevented ||
+      event.isComposing ||
+      event.metaKey ||
+      event.altKey ||
+      event.ctrlKey ||
+      event.shiftKey ||
+      hasPendingTerminalImeComposition(pane.terminal.element) ||
+      !sessionId ||
+      !status ||
+      status.restoredUnconfirmed ||
+      status.state !== 'done' ||
+      event.target !== pane.terminal.textarea ||
+      !pane.terminal.modes.bracketedPasteMode
+    ) {
+      return
+    }
+    if (pasteAttempts.has(scope)) {
+      event.preventDefault()
+      event.stopImmediatePropagation()
+      return
+    }
+    if (pending || prompt.trim() || readTerminalComposerDraft(pane.terminal) !== '') {
+      return
+    }
+    event.preventDefault()
+    event.stopImmediatePropagation()
+    if (!event.repeat) {
+      void paste(true)
+    }
+  })
+  useEffect(() => {
+    if (!show || !hasComments) {
+      return
+    }
+    const container = pane.container
+    const handle = (event: KeyboardEvent): void => onEnter(event)
+    container.addEventListener('keydown', handle, true)
+    return () => container.removeEventListener('keydown', handle, true)
+  }, [show, hasComments, pane])
+
+  const copy = async (): Promise<void> => {
+    try {
+      await window.api.ui.writeTerminalClipboardText(quickComments.prepare(scope, prompt).text)
+      toast.success(t('components.terminal.quickComments.copied', 'Comments copied'))
+    } catch {
+      toast.error(t('components.terminalPane.draftCopyFailed', "Couldn't copy the draft"))
+    }
   }
 
   const releasePendingPaste = (): void => {
@@ -164,10 +257,14 @@ export function useTerminalQuickCommentPaste({
     prompt,
     setPrompt,
     pasting,
+    submitted: pending?.submitted === true,
     waitingForHistory: pending !== null,
     pasteStatus,
     onCheck: () => (pending ? checkDelivery(pending) : Promise.resolve()),
-    onPaste: () => void paste(),
+    canPaste: !!sessionId && !!status && !status.restoredUnconfirmed,
+    onPaste: () => void paste(false),
+    onSubmit: () => void paste(true),
+    onCopy: () => void copy(),
     onReset: releasePendingPaste
   }
 }
