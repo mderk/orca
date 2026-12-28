@@ -575,6 +575,7 @@
             "newFiles",
             "settings",
             "statusBarItems",
+            "quickComments",
             "mcpServers"
           ],
           "description": "Contribution point.",

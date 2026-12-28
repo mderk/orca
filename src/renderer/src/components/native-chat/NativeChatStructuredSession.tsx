@@ -1,4 +1,5 @@
 import { useContext } from 'react'
+import { useStructuredChatQuickComments } from './selection-quotes/NativeChatQuickComments'
 import { useNativeChatStructuredSessionController } from './use-native-chat-structured-session-controller'
 import { useBotLinkPrompt } from '@/lib/agent-session/open/bot-link-item-target'
 import { NativeChatPairedServerAskStack } from './paired-server-asks/NativeChatPairedServerAskStack'
@@ -172,6 +173,8 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
     hidePendingSwitchNotice: hidePreWorkSwitchUi
   })
   const install = useNativeChatInstallSlot(activeProps, installLayout, sessionActive, harnessSwitch)
+  const composerReady = composerShown && install.unavailableHint === undefined
+  const review = useStructuredChatQuickComments(props, composerShown, composerReady)
   const surface = useNativeChatSurface({
     tabId: props.tabId,
     sessionId: props.sessionId,
@@ -181,10 +184,11 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
     questionAnswerInputRef,
     transcriptRef: submits.messageListRef,
     fileLinkContext: imageOwner?.wslMovedFileLinkContext ?? fileLinkContext,
-    composerReady: composerShown && install.unavailableHint === undefined,
+    composerReady,
     surfaceReady: !composerShown || install.unavailableHint !== undefined,
     conversationShown: viewState.kind === 'ready',
-    ...paneCommands
+    ...paneCommands,
+    menu: { ...paneCommands.menu, onSelectionComment: review.openSelection }
   })
   const hostFind = useStructuredNativeChatHostFind(
     props.target,
@@ -207,6 +211,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
     harnessSwitch,
     onError: reportComposerError,
     reveal: submits,
+    quickCommentScope: review.scope,
     sendBlockedReason: hostSendGate.sendBlockedReason ?? install.sendBlockedReason
   })
   const continuation = useNativeChatInterruptedContinuation({
@@ -384,6 +389,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
                   editAttachTo: { terminalTabId: props.tabId, agent: activeAgent, transport }
                 }}
               />
+              {review.list}
               <NativeChatStructuredDockFooter
                 pane={activeProps}
                 paneKey={paneKey}
@@ -399,6 +405,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
               />
             </NativeChatUsageLimitActionsProvider>
           </NativeChatSubagentSheetLayer>
+          {review.editor}
           {handOff.dialog}
           <NativeChatRewindDialogHost controller={controller.rewind.dialogController} />
         </NativeChatSurface>

@@ -3,6 +3,7 @@ import { SIDEBAR_SWIPE_OWNER_ATTRIBUTE } from '../document/surface-input/sidebar
 
 export type TerminalSelectionMenuLabels = {
   copy: string
+  comment?: string
   selectAll: string
 }
 
@@ -18,8 +19,9 @@ function escapeHtml(text: string): string {
 // Plant markup before document startup reads its host-scoped elements.
 // The grid and its selection decide their own swipes and hand the page a sidebar swipe, so they carry
 // the owner mark; the empty ground under a short grid has no listener and stays the page's.
-export function terminalDocumentMarkup(labels?: TerminalSelectionMenuLabels): string {
+export function terminalDocumentMarkup(labels?: Partial<TerminalSelectionMenuLabels>): string {
   const copy = escapeHtml(labels?.copy ?? 'Copy')
+  const comment = labels?.comment && escapeHtml(labels.comment)
   const selectAll = escapeHtml(labels?.selectAll ?? 'Select all')
   return `<div id="terminal-container">
   <div id="terminal-surface" ${SIDEBAR_SWIPE_OWNER_ATTRIBUTE}></div>
@@ -30,6 +32,7 @@ export function terminalDocumentMarkup(labels?: TerminalSelectionMenuLabels): st
   <div id="sel-handle-end" class="sel-handle end"></div>
   <div id="sel-menu">
     <button id="sel-menu-copy">${copy}</button>
+    ${comment ? `<button id="sel-menu-comment">${comment}</button>` : ''}
     <button id="sel-menu-all">${selectAll}</button>
   </div>
 </div>`
@@ -41,6 +44,10 @@ export function localizeTerminalSelectionMenu(root: ParentNode): void {
   const copyButton = root.querySelector('#sel-menu-copy')
   if (copyButton) {
     copyButton.textContent = translate('common.copy', 'Copy')
+  }
+  const commentButton = root.querySelector('#sel-menu-comment')
+  if (commentButton) {
+    commentButton.textContent = translate('session.terminalSelection.comment', 'Comment')
   }
   const selectAllButton = root.querySelector('#sel-menu-all')
   if (selectAllButton) {

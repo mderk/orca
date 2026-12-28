@@ -190,7 +190,7 @@ export function useMobileStructuredSends(args: {
         resolve([clientMessageId])
         if (onHost) {
           for (const id of inFlightIds()) {
-            settleMobileNativeChatInFlightSend(id)
+            settleMobileNativeChatInFlightSend(id, 'recorded')
           }
           forget(new Set([clientMessageId]))
         } else {
@@ -246,7 +246,7 @@ export function useMobileStructuredSends(args: {
     )) {
       const clientMessageId = send.clientMessageId ?? send.id
       if (recorded([clientMessageId]).has(clientMessageId)) {
-        settleMobileNativeChatInFlightSend(send.id)
+        settleMobileNativeChatInFlightSend(send.id, 'recorded')
         continue
       }
       hold(clientMessageId, () =>
@@ -294,7 +294,7 @@ export function useMobileStructuredSends(args: {
     noteEchoes(sends, settled)
     settle(settled)
     for (const id of mobileNativeChatInFlightSendIds(settled)) {
-      settleMobileNativeChatInFlightSend(id)
+      settleMobileNativeChatInFlightSend(id, 'recorded')
     }
     forget(settled)
   }, [asking, cursor, forget, holds, noteEchoes, recorded, sends, settle])

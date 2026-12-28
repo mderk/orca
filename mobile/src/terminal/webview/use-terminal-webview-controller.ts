@@ -175,6 +175,7 @@ export function useTerminalWebViewController(
         dispatchTerminalWebViewNotification(msg, {
           ...props,
           reportEngineError,
+          onSelectionComment: interactionActive ? props.onSelectionComment : undefined,
           onTerminalInput: interactionActive ? onTerminalInput : undefined,
           onTerminalInteraction: interactionActive ? onTerminalInteraction : undefined,
           onTerminalTap: interactionActive ? onTerminalTap : undefined,

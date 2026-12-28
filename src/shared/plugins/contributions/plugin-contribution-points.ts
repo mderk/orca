@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import type { PluginCatalogType } from '../catalog/plugin-catalog-types'
 import {
   PLUGIN_COMMAND_LIMIT,
@@ -78,6 +79,7 @@ export const PLUGIN_CONTRIBUTION_POINTS = [
   'newFiles',
   'settings',
   'statusBarItems',
+  'quickComments',
   'mcpServers'
 ] as const
 
@@ -239,6 +241,12 @@ export const pluginContributesFields = {
     'Items in the status bar; pressing one runs its `command`, and a worker changes them with `statusBar.update`. With `main`, the worker runs for as long as the plugin is enabled.',
     PLUGIN_STATUS_BAR_SINCE
   ),
+  quickComments: contributionList(
+    lazyZodSchema(() => z.object({ id: z.literal('selection') }).strict()),
+    1,
+    'Enable the host comment editor for selected terminal and chat text. No selection text is sent to plugins.',
+    '1.4.324'
+  ),
   mcpServers: contributionList(
     pluginMcpServerContributionSchema,
     PLUGIN_MCP_SERVER_LIMIT,
@@ -294,6 +302,8 @@ export const PLUGIN_CONTRIBUTION_POINT_POLICY: Record<
   settings: { execution: 'sandboxed-ui', catalogType: null, bindsContent: false },
   // Why declarative: a static item only names its own command; updating it needs a worker.
   statusBarItems: { execution: 'declarative', catalogType: null, bindsContent: false },
+  // Selection changes where keyboard and voice input land. Show it during plugin approval.
+  quickComments: { execution: 'declarative', catalogType: 'instructions', bindsContent: true },
   // Why bound: a command server runs on the host for every agent session, so approval names it.
   mcpServers: { execution: 'declarative', catalogType: 'instructions', bindsContent: true }
 }
