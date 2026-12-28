@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { delayUnlessAborted } from '#shared/concurrency/abort-aware-delay'
 import type { QuickComment } from '#shared/quick-comments'
 import {
   verifyTerminalCommentDelivery,
@@ -71,21 +72,18 @@ export function useTerminalCommentReceipts(
     if (!receipts.length) {
       return
     }
-    let stopped = false
-    let timer: number
-    const delays = [350, 800, 1600, 3200, 6400]
-    const poll = (): void => {
-      const delay = delays.shift()
-      if (stopped || delay === undefined) {
-        return
+    const controller = new AbortController()
+    const poll = async (): Promise<void> => {
+      for (const delay of [350, 800, 1600, 3200, 6400]) {
+        await delayUnlessAborted(delay, controller.signal)
+        if (controller.signal.aborted) {
+          return
+        }
+        await check().catch(() => {})
       }
-      timer = window.setTimeout(() => void check().then(poll, poll), delay)
     }
-    poll()
-    return () => {
-      stopped = true
-      window.clearTimeout(timer)
-    }
+    void poll()
+    return () => controller.abort()
   }, [receipts, updatedAt, check])
 
   const pending = new Set(receipts.flatMap((receipt) => receipt.items))
