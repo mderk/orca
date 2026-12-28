@@ -174,7 +174,12 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
   })
   const install = useNativeChatInstallSlot(activeProps, installLayout, sessionActive, harnessSwitch)
   const composerReady = composerShown && install.unavailableHint === undefined
-  const review = useStructuredChatQuickComments(props, composerShown, composerReady)
+  const review = useStructuredChatQuickComments(
+    props,
+    composerShown,
+    composerReady,
+    ownerWorktreeId
+  )
   const surface = useNativeChatSurface({
     tabId: props.tabId,
     sessionId: props.sessionId,

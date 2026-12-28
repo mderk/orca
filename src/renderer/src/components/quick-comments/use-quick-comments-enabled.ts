@@ -1,3 +1,5 @@
+import { useEffect } from 'react'
+import { startCommentLibrary } from './comment-library'
 import {
   isLivePlugin,
   usePluginListDerived
@@ -9,5 +11,11 @@ function hasQuickComments(plugins: readonly PluginHostListEntry[]): boolean {
 }
 
 export function useQuickCommentsEnabled(): boolean {
-  return usePluginListDerived(hasQuickComments)
+  const enabled = usePluginListDerived(hasQuickComments)
+  useEffect(() => {
+    if (enabled) {
+      startCommentLibrary()
+    }
+  }, [enabled])
+  return enabled
 }
