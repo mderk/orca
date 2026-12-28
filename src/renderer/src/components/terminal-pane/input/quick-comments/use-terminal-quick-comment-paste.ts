@@ -5,14 +5,19 @@ import {
 } from '#shared/terminal/input/terminal-untyped-input'
 import { toast } from 'sonner'
 import { useTranslate } from '@/i18n/use-translate'
-import { readCommentPrompt, useTerminalCommentEnter } from './use-terminal-comment-enter'
+import {
+  readCommentPrompt,
+  restoreCodexPrompt,
+  useTerminalCommentEnter
+} from './use-terminal-comment-enter'
 import { subscribeToTerminalInputData } from '../terminal-user-input-signal'
 import { quickComments, type QuickComment } from '#shared/quick-comments'
 import { makePaneKey } from '#shared/workspace-layout/stable-pane-id'
 import type { ManagedPane } from '@/lib/pane-manager/pane-manager-types'
 import { useAppStore } from '@/store/index'
 import {
-  sendQuickCommentsToTerminal,
+  pasteTerminalComment,
+  type TerminalCommentTarget,
   type TerminalCommentResult
 } from './terminal-quick-comment-delivery'
 
@@ -42,7 +47,9 @@ type TerminalCommentPasteOptions = {
   sessionId: string | null
   comments: readonly QuickComment[]
   editorOpen: boolean
-  status: { updatedAt: number; state: string; restoredUnconfirmed?: boolean } | undefined
+  status:
+    | { updatedAt: number; state: string; restoredUnconfirmed?: boolean; agentType?: string }
+    | undefined
   show: boolean
   getPtyId: () => string | null
   onAcknowledged: () => void
@@ -81,53 +88,38 @@ export function useTerminalQuickCommentPaste({
     }
   }, [show])
 
-  const submit = async (stillQueued?: () => boolean): Promise<void> => {
-    const ptyId = getPtyId()
-    if (
-      !sessionId ||
-      !status ||
-      !ptyId ||
-      prompt.trimStart().startsWith('/') ||
-      pasteAttempts.has(scope) ||
-      !receipts.fresh.length
-    ) {
-      return
-    }
-    const draft = readCommentPrompt(pane.terminal)
-    if (!draft?.atEnd) {
-      setPasteStatus(null)
-      toast.info(
-        t(
-          'components.terminal.quickComments.promptRequired',
-          'Return to the agent, move the cursor to the end of the prompt and press Enter. Your comments are saved.'
-        )
+  const quoteRefused = () =>
+    toast.info(
+      t(
+        'components.terminal.quickComments.quoteRefused',
+        'Could not insert the quote. Make sure the agent is ready and the cursor is at the end of the prompt.'
       )
+    )
+  const withPrompt = async (
+    kind: 'quote' | 'submit',
+    stillQueued: (() => boolean) | undefined,
+    paste: (target: TerminalCommentTarget, canRefocus: () => boolean) => Promise<void>
+  ): Promise<void> => {
+    const ptyId = getPtyId()
+    if (pasteAttempts.has(scope)) {
       return
     }
-    const prepared = quickComments.prepare(scope, prompt, receipts.pending)
-    if (!prepared.text.trim()) {
+    if (!sessionId || !status || !ptyId) {
+      if (kind === 'quote') {
+        quoteRefused()
+      }
       return
     }
     const paneKey = makePaneKey(tabId, pane.leafId)
     setPasting(true)
-    setPasteStatus(null)
     let interrupted = false
-    const input = subscribeToTerminalInputData(pane.terminal, (data, user) => {
-      if (
-        (user || !input.hasUserInputSignal) &&
-        !isUntypedTerminalInput(data) &&
-        !isTerminalHoverOrWheelReportOnly(data)
-      ) {
-        interrupted = true
-      }
-    })
+    const canRefocus = () => visibleRef.current && !interrupted
     const getCurrent = (): boolean => {
       const state = useAppStore.getState()
       const current = state.agentStatusByPaneKey.get(paneKey)
       return (
-        !interrupted &&
+        canRefocus() &&
         (stillQueued?.() ?? true) &&
-        visibleRef.current &&
         pane.container.isConnected &&
         getPtyId() === ptyId &&
         pane.terminal.modes.bracketedPasteMode &&
@@ -138,10 +130,44 @@ export function useTerminalQuickCommentPaste({
         !state.paneForegroundAgentByPaneKey[paneKey]?.shellForeground
       )
     }
+    if (kind === 'quote' && !getCurrent()) {
+      setPasting(false)
+      quoteRefused()
+      return
+    }
+    const restored =
+      kind === 'quote' && status.agentType === 'codex' ? restoreCodexPrompt(pane.terminal) : null
+    const input = subscribeToTerminalInputData(pane.terminal, (data, user) => {
+      if (
+        (user || !input.hasUserInputSignal) &&
+        !isUntypedTerminalInput(data) &&
+        !isTerminalHoverOrWheelReportOnly(data)
+      ) {
+        interrupted = true
+      }
+    })
     await runPasteAttempt(
       scope,
       async () => {
-        const result = await sendQuickCommentsToTerminal(
+        const ready = restored ? await restored : true
+        if (stillQueued && !stillQueued()) {
+          return
+        }
+        const draft = ready && readCommentPrompt(pane.terminal)
+        if (!draft || !draft.atEnd) {
+          if (kind === 'quote') {
+            quoteRefused()
+          } else {
+            toast.info(
+              t(
+                'components.terminal.quickComments.promptRequired',
+                'Return to the agent, move the cursor to the end of the prompt and press Enter. Your comments are saved.'
+              )
+            )
+          }
+          return
+        }
+        await paste(
           {
             worktreeId,
             tabId,
@@ -155,47 +181,87 @@ export function useTerminalQuickCommentPaste({
               return !!current?.atEnd && current.text === draft.text
             }
           },
-          prepared.text,
-          quickComments.prepare(scope, '', receipts.pending).text
+          canRefocus
         )
-        if ('delivery' in result) {
-          prepared.pending(true)
-          receipts.track({
-            delivery: result.delivery,
-            items: receipts.fresh,
-            reset: () => prepared.pending(false),
-            acknowledge: prepared.acknowledge
-          })
-          if (result.status === 'submitted') {
-            setPrompt('')
-          }
-        }
-        setPasteStatus(result.status)
-        if (result.status === 'refused') {
-          toast.error(
-            t(
-              'components.terminal.quickComments.refused',
-              'Could not verify an active agent input. Comments were kept.'
-            )
-          )
-        }
-        if (result.status === 'incomplete') {
-          toast.info(
-            t(
-              'components.terminal.quickComments.unknown',
-              'Check the terminal. The paste may have completed.'
-            )
-          )
-        }
-        if (result.status === 'submitted' && visibleRef.current && !interrupted) {
-          onPasted()
-        }
       },
       () => {
         input.dispose()
         setPasting(false)
       }
     )
+  }
+
+  const insertQuote = (text: string, isCurrent: () => boolean, onInserted: () => void) =>
+    withPrompt('quote', isCurrent, async (target, canRefocus) => {
+      const result = await pasteTerminalComment(target, { kind: 'quote', text })
+      if (!canRefocus() || !isCurrent()) {
+        return
+      }
+      if (result.status === 'pasted') {
+        onInserted()
+      } else if (result.status === 'incomplete') {
+        toast.info(
+          t(
+            'components.terminal.quickComments.unknown',
+            'Check the terminal. The paste may have completed.'
+          )
+        )
+      } else {
+        quoteRefused()
+      }
+    })
+
+  const submit = async (stillQueued?: () => boolean): Promise<void> => {
+    if (prompt.trimStart().startsWith('/') || !receipts.fresh.length) {
+      return
+    }
+    const prepared = quickComments.prepare(scope, prompt, receipts.pending)
+    if (!prepared.text.trim()) {
+      return
+    }
+    setPasteStatus(null)
+    await withPrompt('submit', stillQueued, async (target, canRefocus) => {
+      const result = await pasteTerminalComment(target, {
+        kind: 'submit',
+        text: prepared.text,
+        comments: quickComments.prepare(scope, '', receipts.pending).text
+      })
+      if (result.status === 'pasted') {
+        return
+      }
+      if ('delivery' in result) {
+        prepared.pending(true)
+        receipts.track({
+          delivery: result.delivery,
+          items: receipts.fresh,
+          reset: () => prepared.pending(false),
+          acknowledge: prepared.acknowledge
+        })
+        if (result.status === 'submitted') {
+          setPrompt('')
+        }
+      }
+      setPasteStatus(result.status)
+      if (result.status === 'refused') {
+        toast.error(
+          t(
+            'components.terminal.quickComments.refused',
+            'Could not verify an active agent input. Comments were kept.'
+          )
+        )
+      }
+      if (result.status === 'incomplete') {
+        toast.info(
+          t(
+            'components.terminal.quickComments.unknown',
+            'Check the terminal. The paste may have completed.'
+          )
+        )
+      }
+      if (result.status === 'submitted' && canRefocus()) {
+        onPasted()
+      }
+    })
   }
 
   useTerminalCommentEnter(
@@ -223,6 +289,7 @@ export function useTerminalQuickCommentPaste({
   }
 
   return {
+    insertQuote,
     prompt,
     setPrompt,
     pasting,

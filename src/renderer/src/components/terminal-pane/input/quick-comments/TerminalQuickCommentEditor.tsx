@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react'
-import { Check } from 'lucide-react'
+import { Check, Loader2, Quote } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Textarea } from '@/components/ui/textarea'
 import { useTranslate } from '@/i18n/use-translate'
@@ -233,6 +233,7 @@ export function useTerminalCommentEditing({
     attachmentTop,
     activePosition,
     isEditing: () => editorRef.current !== null,
+    isCurrentEditor: () => !!editor && editorRef.current === editor,
     closeEditor,
     updateBody,
     editComment,
@@ -246,6 +247,8 @@ export function TerminalQuickCommentEditor({
   field,
   style,
   onChange,
+  onInsertQuote,
+  pasting,
   onBookmark,
   pinned,
   onClose
@@ -254,6 +257,8 @@ export function TerminalQuickCommentEditor({
   field: RefObject<HTMLTextAreaElement | null>
   style?: CSSProperties
   onBookmark: () => void
+  onInsertQuote?: () => void
+  pasting: boolean
   pinned: boolean
   onChange: (body: string) => void
   onClose: (focusTerminal: boolean) => void
@@ -283,49 +288,66 @@ export function TerminalQuickCommentEditor({
         onClose(true)
       }}
     >
-      <blockquote
-        className="line-clamp-2 border-l-2 border-border pl-2 text-xs text-muted-foreground"
-        title={editor.quote}
-      >
-        {editor.quote}
-      </blockquote>
-      <div className="flex items-end gap-1">
-        <Textarea
-          autoFocus
-          variant="composite"
-          ref={field}
-          value={editor.body}
-          className="min-h-6 max-h-24 flex-1 field-sizing-content"
-          aria-label={editorLabel}
-          placeholder={editorLabel}
-          rows={1}
-          onChange={(event) => onChange(event.currentTarget.value)}
-          onCopy={(event) => {
-            if (
-              event.currentTarget.selectionStart === event.currentTarget.selectionEnd &&
-              !editor.body
-            ) {
-              event.preventDefault()
-              event.clipboardData.setData('text/plain', editor.quote)
-            }
-          }}
-          onKeyDown={(event) => {
-            if (event.nativeEvent.isComposing) {
-              return
-            }
-            if (event.key === 'Escape') {
-              event.preventDefault()
-              event.stopPropagation()
-              onClose(true)
-            } else if (event.key === 'Enter' && !event.shiftKey && !dictation.isDictating) {
-              event.preventDefault()
-              event.stopPropagation()
-              onClose(true)
-            }
-          }}
-        />
-
+      <div className="flex items-start justify-between gap-1">
+        <blockquote
+          className="line-clamp-2 min-w-0 border-l-2 border-border pl-2 text-xs break-words text-muted-foreground"
+          title={editor.quote}
+        >
+          {editor.quote}
+        </blockquote>
         <BookmarkAction pinned={pinned} onClick={onBookmark} />
+      </div>
+      <Textarea
+        autoFocus
+        variant="composite"
+        ref={field}
+        value={editor.body}
+        className="min-h-6 max-h-24 field-sizing-content"
+        aria-label={editorLabel}
+        placeholder={editorLabel}
+        rows={1}
+        onChange={(event) => onChange(event.currentTarget.value)}
+        onCopy={(event) => {
+          if (
+            event.currentTarget.selectionStart === event.currentTarget.selectionEnd &&
+            !editor.body
+          ) {
+            event.preventDefault()
+            event.clipboardData.setData('text/plain', editor.quote)
+          }
+        }}
+        onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) {
+            return
+          }
+          if (event.key === 'Escape') {
+            event.preventDefault()
+            event.stopPropagation()
+            onClose(true)
+          } else if (event.key === 'Enter' && !event.shiftKey && !dictation.isDictating) {
+            event.preventDefault()
+            event.stopPropagation()
+            onClose(true)
+          }
+        }}
+      />
+
+      <div className="flex items-center justify-end gap-1">
+        {onInsertQuote && !editor.id && !editor.body.trim() ? (
+          <Button
+            type="button"
+            className="mr-auto"
+            variant="ghost"
+            size="xs"
+            disabled={dictation.isDictating}
+            aria-disabled={pasting}
+            onMouseDown={(event) => event.preventDefault()}
+            onClick={() => !pasting && onInsertQuote()}
+          >
+            {pasting ? <Loader2 className="animate-spin" /> : <Quote />}
+            {t('components.terminal.quickComments.insertQuote', 'Insert quote')}
+          </Button>
+        ) : null}
         {!dictation.dictationDisabled ? (
           <NativeChatDictationButton
             compact

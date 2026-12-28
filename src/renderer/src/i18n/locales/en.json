@@ -27303,6 +27303,8 @@
         "copied": "Comments copied",
         "copy": "Copy",
         "editor": "Comment on selected text",
+        "insertQuote": "Insert quote",
+        "quoteRefused": "Could not insert the quote. Make sure the agent is ready and the cursor is at the end of the prompt.",
         "done": "Done",
         "count": "Comments ({{count}})",
         "unknown": "Check the terminal. The paste may have completed.",

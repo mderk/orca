@@ -18,16 +18,40 @@ export function submitDictatedComments(
   return dictationHandlers.get(terminal)?.(stillQueued)
 }
 
-export function releaseCodexCommentSelection(terminal: Terminal): void {
+function codexSelectionActive(terminal: Terminal): boolean {
   const buffer = terminal.buffer.active
   if (buffer.type !== 'alternate' || terminal.modes.mouseTrackingMode === 'none') {
-    return
+    return false
   }
   const footer = buffer.getLine(buffer.baseY + terminal.rows - 1)?.translateToString(true)
-  if (footer?.includes('enter copy & follow') && footer.includes('esc clear')) {
+  return !!footer?.includes('enter copy & follow') && footer.includes('esc clear')
+}
+
+export function releaseCodexCommentSelection(terminal: Terminal): void {
+  if (codexSelectionActive(terminal)) {
     // End returns to the composer without sending Escape, which can interrupt a running turn.
     terminal.input('\x1b[F', true)
   }
+}
+
+export function restoreCodexPrompt(terminal: Terminal): Promise<boolean> {
+  releaseCodexCommentSelection(terminal)
+  if (!codexSelectionActive(terminal)) {
+    return Promise.resolve(true)
+  }
+  return new Promise((resolve) => {
+    const finish = (ready: boolean): void => {
+      subscription.dispose()
+      window.clearTimeout(timer)
+      resolve(ready)
+    }
+    const timer = window.setTimeout(() => finish(false), 2500)
+    const subscription = terminal.onWriteParsed(() => {
+      if (!codexSelectionActive(terminal)) {
+        finish(true)
+      }
+    })
+  })
 }
 
 export function readCommentPrompt(terminal: Terminal): { text: string; atEnd: boolean } | null {
