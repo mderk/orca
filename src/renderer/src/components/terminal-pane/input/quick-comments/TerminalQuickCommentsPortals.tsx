@@ -260,7 +260,6 @@ function TerminalQuickComments({
       ) : null}
       {!editor && (comments.length || waitingForHistory || library.history.length) ? (
         <TerminalQuickCommentsReview
-          scope={scope}
           library={library}
           onJump={editing.jump}
           onReuse={editing.reuse}

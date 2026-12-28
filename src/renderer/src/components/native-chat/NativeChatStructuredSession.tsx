@@ -275,7 +275,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
           findFoldMode={hostFind.foldSearchVariants}
           working={controller.isWorking}
           className="relative"
-          data-native-chat-comment-margin={review.scope && review.attached ? '' : undefined}
+          data-native-chat-comment-margin={review.scope && review.hasMarks ? '' : undefined}
         >
           <NativeChatSubagentSheetLayer {...subagents.layer}>
             {nativeChatPaneHeader(activeProps, ownerWorktreeId, surface.appearance.colorScheme)}
@@ -413,7 +413,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
               />
             </NativeChatUsageLimitActionsProvider>
           </NativeChatSubagentSheetLayer>
-          {review.scope && review.attached && props.isVisible && (
+          {review.scope && review.hasMarks && props.isVisible && (
             <NativeChatCommentMarks
               key={review.scope}
               rootRef={surface.rootRef}
