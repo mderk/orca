@@ -159,6 +159,7 @@ export async function dispatchNativeChatStructuredComposerText(
   const sendText = transport.preserveImageReferences ? draftText : prompt
   if (guardedScope) {
     pendingCommentScopes.add(guardedScope)
+    comments?.pending(true)
   }
   let accepted: boolean | 'queued'
   try {
@@ -175,6 +176,7 @@ export async function dispatchNativeChatStructuredComposerText(
     }
   } finally {
     if (guardedScope) {
+      comments?.pending(false)
       pendingCommentScopes.delete(guardedScope)
     }
   }

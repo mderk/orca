@@ -9,6 +9,7 @@ type Receipt = {
   delivery: TerminalCommentDelivery
   submitted: boolean
   items: readonly QuickComment[]
+  reset: () => void
   acknowledge: () => void
 }
 
@@ -78,7 +79,12 @@ export function useTerminalCommentReceipts(
     pending,
     submitted: receipts.at(-1)?.submitted === true,
     check,
-    reset: () => update([]),
+    reset: () => {
+      for (const receipt of receipts) {
+        receipt.reset()
+      }
+      update([])
+    },
     track: (receipt: Receipt) => update([...(byScope.get(scope) ?? []), receipt])
   }
 }
