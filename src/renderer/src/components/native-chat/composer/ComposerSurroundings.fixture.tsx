@@ -154,15 +154,15 @@ async function showJumpToLatest(frame: HTMLElement): Promise<void> {
 
 function ComposerWithComments() {
   const scope = `chat:fixture:${useId()}`
-  const review = useNativeChatQuickComments(scope, true)
+  const review = useNativeChatQuickComments(scope, true, () => {})
   useEffect(() => {
     quickComments.add(scope, 'Move validation into the uploader.', 'Reuse the server size limit.')
     return () => quickComments.clear(scope)
   }, [scope])
   return (
     <>
-      {review.list}
-      <RealComposer />
+      {!review.attached && review.list}
+      <RealComposer commentAttachment={review.attached ? review.list : null} />
     </>
   )
 }

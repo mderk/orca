@@ -6,6 +6,7 @@ import {
   useSyncExternalStore,
   type RefObject
 } from 'react'
+import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 import { MessageSquare, Mic, Square } from 'lucide-react'
 import { createDomTextSearchHighlights } from '@/lib/text-search/dom-text-search-highlights'
 import './native-chat-quick-comments.css'
@@ -67,6 +68,7 @@ export function useStructuredChatQuickComments(
   >,
   composerShown: boolean,
   composerReady: boolean,
+  focusComposer: () => void,
   worktreeId?: string | null
 ) {
   const enabled = useQuickCommentsEnabled()
@@ -77,7 +79,8 @@ export function useStructuredChatQuickComments(
   ])}`
   const review = useNativeChatQuickComments(
     scope,
-    enabled && pane.isVisible && pane.isFocusedGroup && composerReady
+    enabled && pane.isVisible && pane.isFocusedGroup && composerReady,
+    focusComposer
   )
   return {
     ...review,
@@ -86,7 +89,15 @@ export function useStructuredChatQuickComments(
   }
 }
 
-export function useNativeChatQuickComments(scope: string, enabled: boolean) {
+export function useNativeChatQuickComments(
+  scope: string,
+  enabled: boolean,
+  focusComposer: () => void
+) {
+  const attached = useSyncExternalStore(
+    quickComments.subscribe,
+    () => quickComments.list(scope).length > 0
+  )
   const anchors = useRef(new Map<string, CommentAnchor>())
   const highlightInstance = useRef({})
   const fallbackAnchor = useRef<HTMLButtonElement>(null)
@@ -151,6 +162,7 @@ export function useNativeChatQuickComments(scope: string, enabled: boolean) {
 
   return {
     openSelection,
+    attached,
     list: (
       <NativeChatQuickCommentList
         key={scope}
@@ -202,6 +214,7 @@ export function useNativeChatQuickComments(scope: string, enabled: boolean) {
           scope={scope}
           edit={selection.edit}
           fallbackAnchor={fallbackAnchor}
+          focusComposer={focusComposer}
           onSaved={(id, anchor) => {
             anchors.current.set(id, anchor)
             refreshHighlights()
@@ -237,10 +250,21 @@ function NativeChatQuickCommentList({
   }
 
   return (
-    <div className="native-chat-composer-gutter mx-auto flex w-full max-w-(--chat-content-max-width) shrink-0 justify-end">
+    <div
+      className={
+        comments.length
+          ? undefined
+          : 'native-chat-composer-gutter mx-auto flex w-full max-w-(--chat-content-max-width) shrink-0 justify-end'
+      }
+    >
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
-          <Button ref={triggerRef} type="button" variant="ghost-muted" size="xs">
+          <Button
+            ref={triggerRef}
+            type="button"
+            variant={comments.length ? 'outline' : 'ghost-muted'}
+            size="xs"
+          >
             <MessageSquare className="size-3.5" />
             {comments.length
               ? t('quickComments.count', 'Comments ({{count}})', { count: comments.length })
@@ -289,12 +313,14 @@ function NativeChatQuickCommentEditor({
   scope,
   edit,
   fallbackAnchor,
+  focusComposer,
   onClose,
   onSaved
 }: {
   scope: string
   edit: CommentEdit
   fallbackAnchor: RefObject<HTMLButtonElement | null>
+  focusComposer: () => void
   onClose: () => void
   onSaved: (id: string, anchor: CommentAnchor) => void
 }): React.JSX.Element {
@@ -342,6 +368,11 @@ function NativeChatQuickCommentEditor({
         onSaved(comment.id, edit.anchor)
       }
     }
+  }
+
+  function done(): void {
+    onClose()
+    focusComposer()
   }
 
   function cancel(): void {
@@ -396,10 +427,15 @@ function NativeChatQuickCommentEditor({
               }
             }}
             onKeyDown={(event) => {
-              if (event.key === 'Enter' && !event.shiftKey && !dictation.isDictating) {
+              if (
+                event.key === 'Enter' &&
+                !event.shiftKey &&
+                !isImeOwnedKeyboardEvent(event) &&
+                !dictation.isDictating
+              ) {
                 event.preventDefault()
                 event.stopPropagation()
-                onClose()
+                done()
               }
             }}
           />
@@ -435,7 +471,7 @@ function NativeChatQuickCommentEditor({
               <Button type="button" variant="ghost" size="xs" onClick={cancel}>
                 {t('quickComments.cancel', 'Cancel')}
               </Button>
-              <Button type="button" size="xs" onClick={onClose} disabled={dictation.isDictating}>
+              <Button type="button" size="xs" onClick={done} disabled={dictation.isDictating}>
                 {t('quickComments.done', 'Done')}
               </Button>
             </div>

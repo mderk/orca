@@ -178,6 +178,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
     props,
     composerShown,
     composerReady,
+    focusComposer,
     ownerWorktreeId
   )
   const surface = useNativeChatSurface({
@@ -394,11 +395,12 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
                   editAttachTo: { terminalTabId: props.tabId, agent: activeAgent, transport }
                 }}
               />
-              {review.list}
+              {!review.attached && review.list}
               <NativeChatStructuredDockFooter
                 pane={activeProps}
                 paneKey={paneKey}
                 composerRef={composerRef}
+                commentAttachment={review.attached ? review.list : null}
                 composerShown={composerShown}
                 install={install}
                 setupFailedInCard={viewState.kind === 'ready' && bot.setupFailed}

@@ -15,6 +15,7 @@ export function NativeChatStructuredDockFooter({
   pane,
   paneKey,
   composerRef,
+  commentAttachment,
   composerShown,
   install,
   setupFailedInCard,
@@ -27,6 +28,7 @@ export function NativeChatStructuredDockFooter({
   pane: Omit<NativeChatStructuredViewProps, 'mode'>
   paneKey: string
   composerRef: RefObject<NativeChatComposerHandle | null>
+  commentAttachment: ComposerProps['commentAttachment']
   composerShown: boolean
   install: Parameters<typeof NativeChatInstallSlot>[0]['install'] & {
     unavailableHint?: string
@@ -46,6 +48,7 @@ export function NativeChatStructuredDockFooter({
       {composerShown ? (
         <NativeChatComposer
           ref={composerRef}
+          commentAttachment={commentAttachment}
           terminalTabId={pane.tabId}
           paneKey={paneKey}
           draftScopeKey={structuredAgentSessionDraftScopeKey(pane.sessionId)}
