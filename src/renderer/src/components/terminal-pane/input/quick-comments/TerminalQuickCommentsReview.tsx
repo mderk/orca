@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { MessageSquare, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { Textarea } from '@/components/ui/textarea'
 import { useTranslate } from '@/i18n/use-translate'
 import type { QuickComment } from '#shared/quick-comments'
@@ -48,6 +49,7 @@ export function TerminalQuickCommentsReview({
   shouldKeepFocus
 }: Props): React.JSX.Element {
   const t = useTranslate()
+  const remove = t('components.terminal.quickComments.remove', 'Remove comment')
   const [checking, setChecking] = useState(false)
   const [checked, setChecked] = useState(false)
   const slash = prompt.trimStart().startsWith('/')
@@ -92,15 +94,20 @@ export function TerminalQuickCommentsReview({
                     </span>
                     <span className="truncate text-sm">{comment.body}</span>
                   </button>
-                  <Button
-                    variant="ghost-muted-destructive"
-                    size="icon-sm"
-                    type="button"
-                    aria-label={t('components.terminal.quickComments.remove', 'Remove comment')}
-                    onClick={() => onRemove(comment.id)}
-                  >
-                    <X />
-                  </Button>
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="ghost-muted-destructive"
+                        size="icon-sm"
+                        type="button"
+                        aria-label={remove}
+                        onClick={() => onRemove(comment.id)}
+                      >
+                        <X />
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>{remove}</TooltipContent>
+                  </Tooltip>
                 </li>
               ))}
             </ul>
