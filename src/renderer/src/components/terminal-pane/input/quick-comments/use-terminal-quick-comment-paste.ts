@@ -1,15 +1,19 @@
 import { useLayoutEffect, useRef, useState } from 'react'
+import {
+  isTerminalHoverOrWheelReportOnly,
+  isUntypedTerminalInput
+} from '#shared/terminal/input/terminal-untyped-input'
 import { toast } from 'sonner'
 import { useTranslate } from '@/i18n/use-translate'
 import { readCommentPrompt, useTerminalCommentEnter } from './use-terminal-comment-enter'
-import { subscribeToTerminalUserInput } from '../terminal-user-input-signal'
+import { subscribeToTerminalInputData } from '../terminal-user-input-signal'
 import { quickComments, type QuickComment } from '#shared/quick-comments'
 import { makePaneKey } from '#shared/workspace-layout/stable-pane-id'
 import type { ManagedPane } from '@/lib/pane-manager/pane-manager-types'
 import { useAppStore } from '@/store/index'
 import {
-  pasteQuickCommentsToTerminal,
-  type TerminalCommentDelivery
+  sendQuickCommentsToTerminal,
+  type TerminalCommentResult
 } from './terminal-quick-comment-delivery'
 
 import { useTerminalCommentReceipts } from './use-terminal-comment-receipts'
@@ -68,7 +72,7 @@ export function useTerminalQuickCommentPaste({
     status?.updatedAt ?? 0,
     onAcknowledged
   )
-  const [pasteStatus, setPasteStatus] = useState<'pasted' | 'refused' | 'unknown' | null>(null)
+  const [pasteStatus, setPasteStatus] = useState<TerminalCommentResult['status'] | null>(null)
   const visibleRef = useRef(show)
   useLayoutEffect(() => {
     visibleRef.current = show
@@ -77,10 +81,7 @@ export function useTerminalQuickCommentPaste({
     }
   }, [show])
 
-  const paste = async (
-    shouldSubmit?: () => boolean,
-    stillQueued?: () => boolean
-  ): Promise<void> => {
+  const submit = async (stillQueued?: () => boolean): Promise<void> => {
     const ptyId = getPtyId()
     if (
       !sessionId ||
@@ -111,11 +112,15 @@ export function useTerminalQuickCommentPaste({
     setPasting(true)
     setPasteStatus(null)
     let interrupted = false
-    const interrupt = (): void => {
-      interrupted = true
-    }
-    const input =
-      subscribeToTerminalUserInput(pane.terminal, interrupt) ?? pane.terminal.onData(interrupt)
+    const input = subscribeToTerminalInputData(pane.terminal, (data, user) => {
+      if (
+        (user || !input.hasUserInputSignal) &&
+        !isUntypedTerminalInput(data) &&
+        !isTerminalHoverOrWheelReportOnly(data)
+      ) {
+        interrupted = true
+      }
+    })
     const getCurrent = (): boolean => {
       const state = useAppStore.getState()
       const current = state.agentStatusByPaneKey.get(paneKey)
@@ -136,8 +141,7 @@ export function useTerminalQuickCommentPaste({
     await runPasteAttempt(
       scope,
       async () => {
-        let attempted: TerminalCommentDelivery | null = null
-        const result = await pasteQuickCommentsToTerminal(
+        const result = await sendQuickCommentsToTerminal(
           {
             worktreeId,
             tabId,
@@ -145,7 +149,6 @@ export function useTerminalQuickCommentPaste({
             ptyId,
             sessionId,
             getCurrent,
-            shouldSubmit,
             draft: draft.text,
             unchanged: () => {
               const current = readCommentPrompt(pane.terminal)
@@ -153,25 +156,22 @@ export function useTerminalQuickCommentPaste({
             }
           },
           prepared.text,
-          (delivery) => {
-            prepared.pending(delivery !== null)
-            attempted = delivery
-          }
+          quickComments.prepare(scope, '', receipts.pending).text
         )
-        if (attempted) {
+        if ('delivery' in result) {
+          prepared.pending(true)
           receipts.track({
-            delivery: attempted,
-            submitted: shouldSubmit?.() === true && result === 'pasted',
+            delivery: result.delivery,
             items: receipts.fresh,
             reset: () => prepared.pending(false),
             acknowledge: prepared.acknowledge
           })
-          if (result === 'pasted') {
+          if (result.status === 'submitted') {
             setPrompt('')
           }
         }
-        setPasteStatus(result)
-        if (result === 'refused' && shouldSubmit) {
+        setPasteStatus(result.status)
+        if (result.status === 'refused') {
           toast.error(
             t(
               'components.terminal.quickComments.refused',
@@ -179,7 +179,15 @@ export function useTerminalQuickCommentPaste({
             )
           )
         }
-        if (result === 'pasted' && visibleRef.current && !interrupted) {
+        if (result.status === 'incomplete') {
+          toast.info(
+            t(
+              'components.terminal.quickComments.unknown',
+              'Check the terminal. The paste may have completed.'
+            )
+          )
+        }
+        if (result.status === 'submitted' && visibleRef.current && !interrupted) {
           onPasted()
         }
       },
@@ -200,7 +208,7 @@ export function useTerminalQuickCommentPaste({
       !status.restoredUnconfirmed,
     () => pasteAttempts.has(scope),
     !receipts.fresh.length || prompt.trimStart().startsWith('/'),
-    paste
+    submit
   )
 
   const copy = async (): Promise<void> => {
@@ -218,14 +226,12 @@ export function useTerminalQuickCommentPaste({
     prompt,
     setPrompt,
     pasting,
-    submitted: receipts.submitted,
     pendingItems: receipts.pending,
     waitingForHistory: receipts.pending.size > 0 && !receipts.fresh.length,
     pasteStatus,
     onCheck: receipts.check,
     canPaste: !!sessionId && !!status && !status.restoredUnconfirmed,
-    onPaste: () => void paste(),
-    onSubmit: () => void paste(() => true),
+    onSubmit: () => void submit(),
     onCopy: () => void copy(),
     onReset: () => {
       receipts.reset()

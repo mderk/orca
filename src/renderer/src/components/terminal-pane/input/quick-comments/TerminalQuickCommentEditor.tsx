@@ -35,12 +35,14 @@ export function useTerminalCommentEditing({
   scope,
   show,
   capture,
+  hasComments,
   closeReview
 }: {
   pane: ManagedPane
   scope: string
   show: boolean
   capture: boolean
+  hasComments: boolean
   closeReview: () => void
 }) {
   const [editor, setEditor] = useState<Editor | null>(null)
@@ -92,7 +94,12 @@ export function useTerminalCommentEditing({
     return () => window.clearTimeout(timer)
   }, [revealed])
 
-  const positions = useTerminalCommentPositions(pane, anchors, show)
+  const { positions, attachmentTop } = useTerminalCommentPositions(
+    pane,
+    anchors,
+    show,
+    !editor && hasComments
+  )
   useTerminalCommentSelection(pane, show && capture, (quote, anchor) => {
     closeReview()
     replaceAnchor(DRAFT_ANCHOR, anchor)
@@ -223,6 +230,7 @@ export function useTerminalCommentEditing({
     bookmark,
     reveal: revealed ? positions.get(REVEAL) : undefined,
     positions,
+    attachmentTop,
     activePosition,
     isEditing: () => editorRef.current !== null,
     closeEditor,
