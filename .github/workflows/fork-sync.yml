@@ -79,48 +79,53 @@ jobs:
             exit 0
           fi
 
+          # Release commits come from different lines of development. Compare release to release.
+          version=$(gh api "$repo_api/contents/package.json?ref=$base" --jq .content | base64 -d | jq -er .version)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "Invalid installed release version."
+          [[ "$(printf '%s\n' "$version" "${tag#v}" | sort -V | tail -1)" == "${tag#v}" && "v$version" != "$tag" ]] ||
+            fail "The release does not advance the integration version. Check the source tags."
+          previous=$(gh api "repos/$upstream/commits/v$version" --jq .sha)
+          [[ "$previous" =~ ^[0-9a-f]{40}$ ]] || fail "Invalid previous release commit."
+          ancestor=$(gh api --method GET "$repo_api/compare/$previous...$base" -f per_page=1 --jq .status)
+          [[ "$ancestor" == ahead || "$ancestor" == identical ]] || fail "Previous release is missing from integration."
+
+          # Keep the entire fork workflow directory. No upstream code runs with this token.
+          workflows=$(gh api "$repo_api/git/trees/$base" --jq '.tree[] | select(.path==".github" and .type=="tree") | .sha')
+          workflows=$(gh api "$repo_api/git/trees/$workflows" --jq '.tree[] | select(.path=="workflows" and .type=="tree") | .sha')
+          source=$(gh api "$repo_api/git/commits/$head" --jq .tree.sha)
+          [[ "$workflows" =~ ^[0-9a-f]{40}$ && "$source" =~ ^[0-9a-f]{40}$ ]] || fail "Missing release tree or fork workflows."
+          summary "Preparing v$version → $tag, preserving the fork workflows."
           if [[ "$PREVIEW" == 'true' ]]; then
-            summary "An update is available. Preview does not create a branch or pull request."
+            summary "Preview complete. No branch or pull request was created."
             exit 0
           fi
 
-          # Both input commits identify the proposal, so a retry never overwrites an earlier one.
-          candidate="$candidate_prefix$tag-${base:0:12}-${head:0:12}"
+          candidate="$candidate_prefix$tag-${base:0:12}-${head:0:12}-release"
+          tree=$(jq -n --arg src "$source" --arg wf "$workflows" \
+            '{base_tree:$src,tree:[{path:".github/workflows",mode:"040000",type:"tree",sha:$wf}]}' |
+            gh api --method POST "$repo_api/git/trees" --input - --jq .sha)
+          [[ "$tree" =~ ^[0-9a-f]{40}$ ]] || fail "Could not prepare release tree."
           error_log=$(mktemp)
           if ! candidate_sha=$(gh api "$repo_api/git/ref/heads/$candidate" --jq .object.sha 2>"$error_log"); then
             if ! grep -Fq '(HTTP 404)' "$error_log"; then
               cat "$error_log" >&2
               fail "Could not read the proposal branch."
             fi
-            candidate_sha=$(gh api --method POST "$repo_api/git/refs" \
-              -f "ref=refs/heads/$candidate" -f "sha=$base" --jq .object.sha)
+            # The old tag is the shared base. GitHub can open the PR before conflicts are resolved.
+            candidate_sha=$(gh api --method POST "$repo_api/git/commits" -f message="Prepare Orca $tag with fork workflows" \
+              -f tree="$tree" -f "parents[]=$previous" -f "parents[]=$head" --jq .sha)
+            [[ "$candidate_sha" =~ ^[0-9a-f]{40}$ ]] || fail "Could not prepare proposal commit."
+            gh api --method POST "$repo_api/git/refs" -f "ref=refs/heads/$candidate" -f "sha=$candidate_sha" --silent
           fi
 
-          if [[ "$candidate_sha" == "$base" ]]; then
-            if ! gh api --method POST "$repo_api/merges" \
-              -f "base=$candidate" -f "head=$head" -f "commit_message=Merge Orca $tag" \
-              --silent 2>"$error_log"; then
-              cat "$error_log" >&2
-              if grep -Fq '(HTTP 409)' "$error_log"; then
-                fail "Merge conflict for $tag. Resolve it on a separate branch using docs/readme/fork-maintenance.md. The integration branch was unchanged."
-              fi
-              fail "GitHub refused the merge for $tag. Check repository permissions or use the manual Git procedure in docs/readme/fork-maintenance.md."
-            fi
-            candidate_sha=$(gh api "$repo_api/git/ref/heads/$candidate" --jq .object.sha)
-          fi
-
-          [[ "$candidate_sha" =~ ^[0-9a-f]{40}$ ]] ||
-            fail "GitHub did not return a valid proposal commit."
-          if [[ "$candidate_sha" != "$head" || "$status" != ahead ]]; then
-            parents=$(gh api "$repo_api/git/commits/$candidate_sha" --jq '[.parents[].sha] | join(" ")')
-            [[ "$parents" == "$base $head" ]] ||
-              fail "The proposal branch did not contain the expected merge. Inspect it before retrying."
-          fi
+          [[ "$candidate_sha" =~ ^[0-9a-f]{40}$ ]] || fail "Invalid candidate commit."
+          actual=$(gh api "$repo_api/git/commits/$candidate_sha" --jq '[.tree.sha,.parents[].sha] | join(" ")')
+          [[ "$actual" == "$tree $previous $head" ]] || fail "Proposal changed. Inspect it before retrying."
           current=$(gh api "$repo_api/git/ref/heads/$target" --jq .object.sha)
           [[ "$current" == "$base" ]] ||
             fail "The integration branch advanced during the run. Rerun to prepare a new proposal."
 
-          body=$(printf 'Review the upstream [Orca %s release](%s).\n\nRun the fork checks before merging.\n\nUpstream commit `%s`.\n' "$tag" "$release_url" "$head")
+          body=$(printf 'Review the upstream [Orca %s release](%s). The fork retains its workflows.\n\nResolve conflicts on this branch, run the fork checks, then use a merge commit. No automatic installation.\n\nUpstream commit `%s`.\n' "$tag" "$release_url" "$head")
           pr_url=$(gh api --method POST "$repo_api/pulls" \
             -f "base=$target" -f "head=$candidate" -f "title=Update Orca to $tag" \
             -f "body=$body" --jq .html_url)
