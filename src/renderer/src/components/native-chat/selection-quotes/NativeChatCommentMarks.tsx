@@ -266,11 +266,11 @@ export function NativeChatCommentMarks({
     createPortal(
       <Button
         type="button"
-        variant="chat-ghost"
+        variant="theme-accent"
         size="icon-xs"
         data-native-chat-comment-mark=""
         className={cn(
-          'absolute z-10 size-4 -translate-y-1/2 rounded-sm bg-chat-unread/20 text-chat-unread hover:bg-chat-unread/30',
+          'absolute z-10 size-4 -translate-y-1/2',
           host.hasAttribute('data-native-chat-scroll') ? 'left-1' : 'right-full mr-1'
         )}
         style={{ top }}
