@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
 import {
   readFileSync,
   realpathSync,
@@ -30,6 +31,19 @@ const checkPath = (path) => {
       realpathSync(path) === path,
     'Expected a versioned installation under ~/.local/opt'
   )
+}
+
+function bundledNode(entry) {
+  const dir = dirname(entry)
+  const digest = readFileSync(join(dir, '.runtime-node'), 'utf8').trim()
+  requireState(/^[a-f0-9]{64}$/.test(digest), 'Invalid bundled Node reference')
+  const node = join(dir, '..', 'runtimes', `node-${digest}`, 'bin/node')
+  checkPath(node)
+  requireState(
+    createHash('sha256').update(readFileSync(node)).digest('hex') === digest,
+    'Bundled Node does not match the release'
+  )
+  return node
 }
 
 function running() {
@@ -174,6 +188,7 @@ async function main() {
   for (const name of ['orcad-server.js', 'out/cli/index.js']) {
     checkPath(join(dirname(candidate), name))
   }
+  const node = bundledNode(candidate)
   const dir = join(home, '.config/systemd/user', `${service}.d`)
   const target = join(dir, '90-orca-fork.conf')
   const config = [
@@ -182,7 +197,7 @@ async function main() {
     'Environment=ORCA_USER_DATA=%h/.orca',
     'UnsetEnvironment=ORCA_INSTANCE_ID',
     'ExecStart=',
-    `ExecStart=${[old.node, candidate, ...old.args].join(' ')}`,
+    `ExecStart=${[node, candidate, ...old.args].join(' ')}`,
     ''
   ].join('\n')
   requireState(
@@ -216,7 +231,9 @@ async function main() {
       continue
     }
     requireState(
-      current.entry === candidate && isDeepStrictEqual(current.args, old.args),
+      current.node === node &&
+        current.entry === candidate &&
+        isDeepStrictEqual(current.args, old.args),
       'New server launch mismatch'
     )
     try {
