@@ -12,7 +12,18 @@ The build machine uses an ignored `.local/mderk/env.zsh` for `FORK_DISPLAY_NAME`
 
 From the repository root run `zsh fork/mac/stage.zsh integration`. The stage command accepts an exact reviewed revision reachable from integration. It requires the installed fork and its matching Apple Development identity. The build reuses verified upstream components only when their sources match. It keeps the release signing step separate from the temporary checkout.
 
-The local channel checks the prepared offer on launch and every minute when automatic checks are enabled. The regular check for updates reads it immediately. Only an explicit install request initiates a restart. No code is fetched by the installed updater. The first update from a build without this channel needs the local installer once. A changed daemon protocol, signing identity, architecture or application ID blocks installation. The previous application remains in the release cache for recovery. The installer does not back up or migrate the profile.
+The local channel checks the prepared offer on launch and every minute when automatic checks are enabled. The regular check for updates reads it immediately. Only an explicit install request initiates a restart. No code is fetched by the installed updater. The first update from a build without this channel needs the local installer once. A changed daemon protocol, signing identity, architecture or application ID blocks installation.
+
+The running build supplies the installer. Builds containing the cleanup step remove their own previous bundle after checking the new process, the profile, both daemon PIDs and every original terminal's PTY and incarnation ID. An incomplete list or a missing session leaves the previous bundle in the cache. The installer does not back up or migrate the profile.
+
+## Linux user service
+
+This tool targets an existing standalone Node installation of `orca-server.service` with a dedicated user, a fixed private bind address, `KillMode=process` and an existing `~/.orca` profile. Managed SSH deployments use a different updater.
+
+1. Build the checker with `zsh fork/linux/build.zsh` in the same reviewed checkout as the new server. Run the resulting `.local/mderk/orca-upgrade.cjs` with Node 24 as the service user. Start with `node orca-upgrade.cjs --check`. It reads the live profile locally and tests how this revision would load and reserialize active credentials. Only counts are printed.
+2. Independently verify the new Linux distribution and unpack it to a fresh version directory under `~/.local/opt`. The checker neither downloads nor authenticates binaries. Keep the existing server directory intact. Review `node orca-upgrade.cjs --plan /absolute/path/to/orcad.js` before scheduling a restart.
+3. During an approved maintenance window, run the same command with `--apply`. It writes a user service override, pins `ORCA_USER_DATA=%h/.orca`, keeps the existing Node executable and network options, and restarts the server. It checks the host identity, device credentials, daemon PIDs and terminal IDs again. The override stays in place if verification fails. Inspect the service and journal before taking further action. Never restore revoked credentials from an older registry. A migrated registry can contain hashes an old server cannot read.
+4. Confirm reconnection from previously paired clients. The checks cannot prove device-side credentials still exist. Installing a second Android package starts with its own empty client storage.
 
 ## Android
 
