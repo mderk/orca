@@ -10,7 +10,7 @@ c.productName = name
 const entry = 'out/main/primary-profile.cjs'
 fs.copyFileSync(path.join(__dirname, 'primary-profile.cjs'), entry)
 c.extraMetadata = { ...c.extraMetadata, name: 'orca-mderk', productName: name, main: `./${entry}` }
-c.extraResources.push({ from: 'fork/mac/install.py', to: 'fork-install.py' })
+c.mac.extraResources.push({ from: 'fork/mac/install.py', to: 'fork-install.py' })
 c.protocols = []
 c.mac.fileAssociations = []
 c.mac.identity = null
