@@ -30,6 +30,7 @@ import type { MobileNativeChatSendOrigin } from './mobile-native-chat-pending-ec
 import * as sendCopy from '../../composer/delivery/use-mobile-native-chat-unconfirmed-sends'
 import type { MobileNativeChatLaunchDraftSeed } from '../../composer/drafts/use-mobile-native-chat-launch-draft-seed'
 import { buildNativeChatPasteBytes } from '../../../../../../src/shared/native-chat/input/composer/native-chat-paste-bytes'
+import { wrapTerminalBracketedPasteText } from '../../../../../../src/shared/terminal/input/terminal-bracketed-paste-text'
 import { quickComments } from '../../../../../../src/shared/quick-comments'
 import { normalizeNativeChatUserText } from '../../../../../../src/shared/native-chat/transcript/images/native-chat-image-transcript-markers'
 
@@ -227,7 +228,14 @@ export function useMobileNativeChatMessageSend(args: {
         : await sendMobileNativeChatMessageWithOutcome({
             client,
             terminal: handle,
-            text: buildNativeChatPasteBytes(outgoingText),
+            // Codex can read a delayed Enter in the same burst as a short prompt and keep it as a newline.
+            text:
+              agent === 'codex' &&
+              classification === 'chat' &&
+              outgoingText &&
+              !isSlashCommandDraft(text)
+                ? wrapTerminalBracketedPasteText(outgoingText)
+                : buildNativeChatPasteBytes(outgoingText),
             ...(images?.length && !outgoingText ? { submitsPrompt: true as const } : {}),
             ...(resolvedLaunchDraft ? { resolvedLaunchDraft } : {}),
             deadline,
