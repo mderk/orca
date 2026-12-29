@@ -1,4 +1,4 @@
-import os, sys, json, time, subprocess as sp
+import os, sys, json, time, shutil, subprocess as sp
 from pathlib import Path
 
 os.umask(0o077)
@@ -91,6 +91,54 @@ def daemon_status():
     return running(daemon).endswith("/Orca Agents") and running(terminal_host).endswith(
         "/orca-terminal-host"
     )
+
+
+def live_sessions(app):
+    try:
+        output = sp.check_output(
+            [
+                app / "Contents/Resources/bin/orca", "terminal", "list",
+                "--environment", "local", "--limit", "200", "--json",
+            ],
+            env=dict(env, ORCA_USER_DATA_PATH=str(root), ORCA_DISABLE_BUN_AOT_RUNTIME="1"),
+            cwd=home, timeout=10, stderr=sp.DEVNULL,
+        )
+        result = json.loads(output)["result"]
+        rows = result["terminals"]
+        if result["truncated"] or len(rows) != result["totalCount"]:
+            return None
+        sessions = {(row["ptyId"], row["incarnationId"]) for row in rows}
+        if len(sessions) == len(rows) and all(p and i for p, i in sessions):
+            return sessions
+    except (OSError, sp.SubprocessError, KeyError, TypeError, ValueError):
+        pass
+    return None
+
+
+def remove_verified_previous(sessions, pid):
+    if sessions is None:
+        return False
+    for _ in range(12):
+        if not daemon_status() or info(root / "orca-runtime.json")["pid"] != pid:
+            return False
+        current = live_sessions(fork)
+        if current is not None and sessions <= current:
+            break
+        time.sleep(2)
+    else:
+        return False
+    if (
+        not daemon_status()
+        or info(root / "orca-runtime.json")["pid"] != pid
+        or info(fork / "Contents/Resources/orca-local-build.json")["commit"] != new_sha
+        or prev.resolve() != prev
+        or prev.stat().st_ino != original_inode
+        or info(prev / "Contents/Resources/orca-local-build.json")["commit"] != old_sha
+    ):
+        return False
+    shutil.rmtree(prev)
+    prev.parent.rmdir()
+    return True
 
 
 identity = os.environ.get("MDERK_DEV_CERT", "")
@@ -200,6 +248,8 @@ if os.environ.get("ORCA_VERIFY_ONLY") == "1":
         "Validated staged package and running processes", before, daemon, terminal_host
     )
     sys.exit(0)
+original_inode = fork.stat().st_ino
+original_sessions = live_sessions(fork)
 announce("Graceful quit request for desktop PID", before)
 result = sp.run(
     [
@@ -274,3 +324,7 @@ for _ in range(480):
     time.sleep(0.5)
 else:
     raise RuntimeError("No confirmed new runtime yet")
+if remove_verified_previous(original_sessions, pid):
+    announce("Verified original sessions and removed previous application")
+else:
+    announce("Continuity unconfirmed. Previous application retained.")
