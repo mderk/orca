@@ -20,10 +20,7 @@ import { tryRuntimeTargetForWorktreeOwner } from '@/store/slices/worktrees/listi
 import { makePaneKey } from '#shared/workspace-layout/stable-pane-id'
 import { toHostSessionPaneKey } from '#shared/workspace-layout/terminal-surface-id'
 import { readRuntimeStatuses } from '@/store/slices/runtime-status/views/runtime-status-owner'
-import {
-  AGENT_READ_MAX_LIMIT,
-  type AgentReadResult
-} from '#shared/agent-conversations/agent-conversation-contracts'
+import { AGENT_READ_MAX_LIMIT } from '#shared/agent-conversations/agent-conversation-contracts'
 import { parseRemoteRuntimePtyId } from '#shared/remote-runtime/remote-runtime-pty-id'
 import type { RuntimeClientTarget } from '#shared/remote-runtime/host-catalog/runtime-client-target'
 import { stripTerminalControl } from '#shared/terminal/protocol/escape/terminal-control-stripping'
@@ -81,7 +78,7 @@ async function readUserPrompts(
   sessionId: string,
   background: boolean
 ): Promise<string[]> {
-  const result = await callRuntimeRpc<AgentReadResult>(
+  const result = await callRuntimeRpc(
     runtime,
     'agent.read',
     { id: sessionId, limit: AGENT_READ_MAX_LIMIT },
