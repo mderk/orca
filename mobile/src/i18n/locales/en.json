@@ -196,6 +196,8 @@
       "hostUpdateFeature": "Voice settings need a newer version."
     },
     "voiceTranscribeOn": {
+      "loadFailed": "Could not read your choice. Select where to transcribe.",
+      "saveFailed": "Could not save your choice. Try again.",
       "heading": "Transcribe on",
       "automatic": "Automatic",
       "phone": "This phone",
