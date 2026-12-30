@@ -25,6 +25,7 @@ import type { MobileStructuredSends } from './use-mobile-structured-sends'
 import { structuredSessionOperationId } from '../../agent-session/structured-session-operation-id'
 import { isSlashCommandDraft } from '../../../../../../src/shared/native-chat/input/commands/native-chat-slash-commands'
 import { unconfirmedSendRestoredMessage } from './use-mobile-native-chat-unconfirmed-sends'
+import { quickComments } from '../../../../../../src/shared/quick-comments'
 
 export function useMobileStructuredNativeChatSendBridge(args: {
   agent: StructuredAgentId | undefined
@@ -89,6 +90,16 @@ export function useMobileStructuredNativeChatSendBridge(args: {
             }
             // A queued message never sat in the composer, so its send leaves the composer alone.
             const queued = intent?.queued
+            const scope = origin.pendingKey === null ? null : 'chat:' + origin.pendingKey
+            const comments =
+              scope &&
+              intent?.quickCommentScope === scope &&
+              !queued &&
+              !intent.goal &&
+              !intent.message &&
+              !origin.draftQuestion
+                ? quickComments.prepare(scope, text)
+                : null
             const skills = queued
               ? [...queued.skills]
               : readMobileNativeChatPickedSkills(origin.draftKey)
@@ -100,6 +111,7 @@ export function useMobileStructuredNativeChatSendBridge(args: {
             const inFlightId = beginMobileNativeChatInFlightSend(origin, 'structured', text, {
               clientMessageId,
               command: intent?.goal === true || isSlashCommandDraft(text),
+              onRecorded: comments?.acknowledge,
               intent
             })
             const returnedText = () =>
@@ -110,14 +122,21 @@ export function useMobileStructuredNativeChatSendBridge(args: {
                 text
               )
             const created: { clientMessageId?: string } = {}
-            const outcome = await sendStructured(text, images, deadline, attachments, skills, {
-              ...intent,
-              clientMessageId,
-              onCreated: (id) => {
-                created.clientMessageId = id
-                intent?.onCreated?.(id)
+            const outcome = await sendStructured(
+              comments?.text ?? text,
+              images,
+              deadline,
+              attachments,
+              skills,
+              {
+                ...intent,
+                clientMessageId,
+                onCreated: (id) => {
+                  created.clientMessageId = id
+                  intent?.onCreated?.(id)
+                }
               }
-            })
+            )
             const handBack = () => {
               if (queued) {
                 return
@@ -147,6 +166,9 @@ export function useMobileStructuredNativeChatSendBridge(args: {
               }
               settleMobileNativeChatInFlightSend(inFlightId)
               return outcome
+            }
+            if (!inFlightId && (outcome === 'accepted' || outcome === 'queued')) {
+              comments?.acknowledge()
             }
             if (outcome === 'rejected') {
               handBack()

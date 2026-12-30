@@ -161,10 +161,11 @@ export function useNativeChatStructuredComposerSend({
       // A reply is part of the message, quoted once here. Only a listed command (the chat's own or
       // the agent's, such as /review) and a picked mode skill go without it, keeping it for the next
       // message: words that merely start like one, such as a path or $HOME, are a message.
+      const isCommand = hostCommand || classifySend(text) === 'command'
       const quoted = addressNativeChatReply(structuredTransport, {
         text,
         target: pickedModeSkill ? null : readNativeChatReplyTarget(draftScopeKey),
-        command: hostCommand || classifySend(text) === 'command',
+        command: isCommand,
         hasAttachments: attachments.length > 0,
         agent
       })
@@ -282,7 +283,10 @@ export function useNativeChatStructuredComposerSend({
           // Read if the message comes back: only a reply this send took, still undecided since, returns.
           ...(reply ? { replyCustody: () => replyTakenAt ?? null } : {})
         },
-        structuredTransport.keepDraftUntilAccepted ? undefined : consume
+        structuredTransport.keepDraftUntilAccepted ? undefined : consume,
+        !isCommand && !pickedModeSkill && !interactionPrefix
+          ? structuredTransport.quickCommentScope
+          : undefined
       )
         .then(({ accepted, error, refusedWhile, revealsTranscript }) => {
           if (!hostCommand || isCurrent()) {

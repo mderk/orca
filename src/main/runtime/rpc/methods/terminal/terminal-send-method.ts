@@ -5,7 +5,10 @@ import {
 import { isComposerOccupiedRefusal } from '../../../terminal/input/occupied-agent-composer'
 import { defineMethod } from '../../core'
 import { isUntypedTerminalInput } from '../../../../../shared/terminal/input/terminal-untyped-input'
-import { assertTerminalAgentSendable } from '../../terminal/terminal-agent-send-guard'
+import {
+  assertCodexChatComposer,
+  assertTerminalAgentSendable
+} from '../../terminal/terminal-agent-send-guard'
 import { TerminalSend } from '../../../../../shared/rpc-contract/terminal/terminal-unary-params'
 import type { RuntimeTerminalSend } from '../../../../../shared/terminal/runtime/runtime-terminal-send-contract'
 import {
@@ -183,12 +186,20 @@ export const TERMINAL_SEND_METHODS = [
         const mobileFloorClaim: MobileInputFloorClaimHolder = { current: null }
         const beforeWrite =
           assertSequenceBinding ||
+          params.requireCodexComposer ||
           assertSendPreconditions ||
           assertStartupDialogCurrent ||
           (orchestrationMutation && params.agentPrompt === true)
             ? async (ptyId?: string): Promise<void> => {
                 assertSequenceBinding?.(ptyId)
                 await assertSendPreconditions?.(ptyId)
+                if (params.requireCodexComposer) {
+                  if (!ptyId || ptyId !== leaf?.ptyId) {
+                    throw new Error('terminal_guard_not_writable')
+                  }
+                  await assertCodexChatComposer(runtime, ptyId)
+                  assertTerminalSendExactPtyBinding(runtime, params.terminal, ptyId)
+                }
                 assertSequenceBinding?.(ptyId)
                 assertStartupDialogCurrent?.(ptyId)
                 if (orchestrationMutation && params.agentPrompt === true) {

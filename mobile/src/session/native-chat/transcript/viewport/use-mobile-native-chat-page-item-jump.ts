@@ -1,3 +1,4 @@
+import { mobilePassageBounds } from '../../../../quick-comments/MobileCommentMarks'
 import { useLayoutEffect } from 'react'
 import { spacing } from '../../../../theme/mobile-theme'
 import {
@@ -32,7 +33,12 @@ export function useMobileNativeChatPageItemJump({
     if (!node) {
       return
     }
-    const box = node.getBoundingClientRect()
+    const passage = itemJump.passage ? mobilePassageBounds(node, itemJump.passage) : null
+    if (itemJump.passage && !passage) {
+      itemJump.complete('missing')
+      return
+    }
+    const box = passage ?? node.getBoundingClientRect()
     const view = s.getBoundingClientRect()
     if (box.bottom <= box.top) {
       return

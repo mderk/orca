@@ -7,6 +7,7 @@ import {
 } from '@/lib/agent-session/messaging/paste/agent-paste-enter-delay'
 import type { PtyTransport } from '../../pty-transport/pty-transport-types'
 import { remotePtyOwnerMachineForPtyId } from '@/runtime/hosted-terminals/identity/pty-owner-machine-platform'
+import { submitDictatedComments } from '../quick-comments/use-terminal-comment-enter'
 import { handleTerminalProgrammaticTextPaste } from './terminal-programmatic-text-paste'
 
 export function useTerminalDictationInsertEvent({
@@ -53,10 +54,17 @@ export function useTerminalDictationInsertEvent({
           if (currentTransport !== transport || currentTransport?.getPtyId() !== ptyId) {
             return
           }
-          managerRef.current
+          const terminal = managerRef.current
             ?.getPanes()
-            .find((pane) => pane.id === paneId)
-            ?.terminal.input('\r')
+            .find((pane) => pane.id === paneId)?.terminal
+          if (terminal) {
+            const delivery = submitDictatedComments(terminal, stillQueued)
+            if (delivery) {
+              await delivery
+            } else {
+              terminal.input('\r')
+            }
+          }
         }
       }),
     [isActiveRef, managerRef, paneTransportsRef, tabId, worktreeId]

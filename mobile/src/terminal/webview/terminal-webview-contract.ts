@@ -73,6 +73,7 @@ export type TerminalPointerInput = {
 export type TerminalSelectionEvents = {
   onSelectionMode?: (active: boolean) => void
   onSelectionCopy?: (text: string) => void
+  onSelectionComment?: (text: string) => void
   onSelectionEvicted?: () => void
   onClipboardWrite?: (text: string) => void
   onModesChanged?: (modes: TerminalModes) => void

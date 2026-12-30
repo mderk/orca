@@ -1,36 +1,64 @@
 import AsyncStorage from '@react-native-async-storage/async-storage'
+import { speechPreferenceStore } from '@orca/expo-two-way-audio'
 import {
   DICTATION_ENGINE_PREFERENCES,
   type DictationEnginePreference
 } from '../mobile-web-shell/bridge/native-capabilities/bridge-speech-verbs'
 
-// Where the phone transcribes dictation. Phone-only: the shell answers it to the page with the speech status.
-const DICTATION_ENGINE_PREFERENCE_KEY = 'orca:dictationEngine'
+const KEY = 'orca:dictationEngine'
+let saved: DictationEnginePreference | undefined
+let pending: Promise<void> = Promise.resolve()
 
-export const DEFAULT_DICTATION_ENGINE_PREFERENCE: DictationEnginePreference = 'automatic'
+// A settings remount or microphone start must see the result of earlier writes, including migration.
+function enqueue<T>(operation: () => Promise<T>): Promise<T> {
+  const result = pending.then(operation)
+  pending = result.then(
+    () => {},
+    () => {}
+  )
+  return result
+}
 
-// The shell reads it before every dictation's status and mic start; only this module writes it, so keep it in memory once read.
-let cached: DictationEnginePreference | null = null
-
-export async function loadDictationEnginePreference(): Promise<DictationEnginePreference> {
-  if (cached !== null) {
-    return cached
-  }
-  try {
-    const raw = await AsyncStorage.getItem(DICTATION_ENGINE_PREFERENCE_KEY)
-    // A save during the read wins over what the read found.
-    cached ??=
-      DICTATION_ENGINE_PREFERENCES.find((known) => known === raw) ??
-      DEFAULT_DICTATION_ENGINE_PREFERENCE
-    return cached
-  } catch {
-    return DEFAULT_DICTATION_ENGINE_PREFERENCE
+async function persist(preference: DictationEnginePreference): Promise<void> {
+  if (speechPreferenceStore) {
+    await speechPreferenceStore.write(preference)
+  } else {
+    await AsyncStorage.setItem(KEY, preference)
+    if ((await AsyncStorage.getItem(KEY)) !== preference) {
+      throw new Error('Dictation preference was not saved')
+    }
   }
 }
 
-export async function saveDictationEnginePreference(
+async function read(): Promise<DictationEnginePreference> {
+  const native = await speechPreferenceStore?.read()
+  const raw = native ?? (await AsyncStorage.getItem(KEY))
+  if (raw === null) {
+    return 'automatic'
+  }
+  const value = DICTATION_ENGINE_PREFERENCES.find((choice) => choice === raw)
+  if (!value) {
+    throw new Error('Invalid dictation preference')
+  }
+  if (speechPreferenceStore && native === null) {
+    // The existing setting is still durable if migration has to wait until the next launch.
+    await persist(value).catch(() => {})
+  }
+  return value
+}
+
+export function loadDictationEnginePreference(): Promise<DictationEnginePreference> {
+  return enqueue(async () => {
+    saved ??= await read().catch(() => read())
+    return saved
+  })
+}
+
+export function saveDictationEnginePreference(
   preference: DictationEnginePreference
 ): Promise<void> {
-  cached = preference
-  await AsyncStorage.setItem(DICTATION_ENGINE_PREFERENCE_KEY, preference)
+  return enqueue(async () => {
+    await persist(preference)
+    saved = preference
+  })
 }

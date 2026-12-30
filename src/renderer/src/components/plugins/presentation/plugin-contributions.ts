@@ -65,6 +65,7 @@ export type PluginContributionSource = {
   vmRecipes: readonly string[]
   newFiles: readonly { title: string; extension: string }[]
   statusBarItems: readonly string[]
+  quickComments?: boolean
   /** Each server's name with its URL or the command line that starts it. */
   mcpServers: readonly { name: string; detail: string }[]
   chatApps: readonly string[]
@@ -118,6 +119,7 @@ export function manifestContributionSource(manifest: PluginManifest): PluginCont
     })),
     vmRecipes: contributes.vmRecipes.map((recipe) => nameFromContributionPath(recipe.path)),
     newFiles: contributes.newFiles,
+    quickComments: Boolean(contributes.quickComments?.length),
     statusBarItems: statusBarItemTitles(contributes.statusBarItems),
     mcpServers: contributes.mcpServers.map(pluginMcpServerListing),
     chatApps: contributes.chatApps?.map((chatApp) => chatApp.name) ?? []
@@ -160,6 +162,7 @@ export function summaryContributionSource(
     })),
     vmRecipes: of('vmRecipes').map((item) => nameFromContributionPath(item.name)),
     newFiles: of('newFiles').map((item) => ({ title: item.name, extension: item.detail ?? '' })),
+    quickComments: of('quickComments').length > 0,
     statusBarItems: of('statusBarItems').map((item) => item.name),
     // Why no detail: install checks a summary's names, not its details, so a catalog's address or
     // command line could differ from what runs.
@@ -303,6 +306,15 @@ export function describePluginContributions(
       kind: 'newFiles',
       title: newFile.title,
       detail: newFile.extension ? `${label} · ${newFile.extension}` : label,
+      tone: 'default'
+    })
+  }
+  if (source.quickComments) {
+    rows.push({
+      key: 'quickComments:selection',
+      kind: 'quickComments',
+      title: t('quickComments.title', 'Quick Comments'),
+      detail: t('quickComments.contribution', 'Annotate selected text in terminals and chats.'),
       tone: 'default'
     })
   }

@@ -6,7 +6,6 @@ import { useMobileTranslation, useMobileUiLocale } from '../i18n/use-mobile-tran
 import type { DictationEnginePreference } from '../mobile-web-shell/bridge/native-capabilities/bridge-speech-verbs'
 import { hostOs, type HostOs } from '../platform/host-os'
 import { onDeviceSpeechLocale } from '../platform/speech/on-device-speech-locale'
-import { DEFAULT_DICTATION_ENGINE_PREFERENCE } from '../storage/dictation-engine-preference'
 import {
   downloadPhoneSpeech,
   hasPhoneSpeech,
@@ -70,9 +69,9 @@ export function voiceTranscribeOnShown(): boolean {
 export function VoiceTranscribeOnSection() {
   const t = useMobileTranslation()
   const intlLocale = intlLocaleFor(useMobileUiLocale())
-  const [preference, setPreference] = useState<DictationEnginePreference>(
-    DEFAULT_DICTATION_ENGINE_PREFERENCE
-  )
+  const [preference, setPreference] = useState<DictationEnginePreference>()
+  const [saving, setSaving] = useState<DictationEnginePreference>()
+  const [error, setError] = useState<'load' | 'save'>()
   const [phone, setPhone] = useState<PhoneSpeech | null>(null)
   // Progress events and the download's promise arrive apart; a late event must not reopen a finished download.
   const downloadingRef = useRef(false)
@@ -97,8 +96,23 @@ export function VoiceTranscribeOnSection() {
     if (!supported) {
       return
     }
-    void loadSpeechPreference().then(setPreference)
+    let active = true
+    void loadSpeechPreference().then(
+      (stored) => {
+        if (active) {
+          setPreference(stored)
+        }
+      },
+      () => {
+        if (active) {
+          setError('load')
+        }
+      }
+    )
     void readPhone()
+    return () => {
+      active = false
+    }
   }, [readPhone, supported])
 
   if (!supported) {
@@ -106,9 +120,29 @@ export function VoiceTranscribeOnSection() {
   }
 
   const choose = (next: DictationEnginePreference) => {
-    setPreference(next)
-    void saveSpeechPreference(next).catch(() => {})
+    setSaving(next)
+    setError(undefined)
+    void saveSpeechPreference(next).then(
+      () => {
+        setPreference(next)
+        setSaving(undefined)
+      },
+      () => {
+        setError('save')
+        setSaving(undefined)
+      }
+    )
   }
+  const disabled = saving !== undefined || (preference === undefined && !error)
+  const footer =
+    error === 'save'
+      ? t('settings.voiceTranscribeOn.saveFailed', 'Could not save your choice. Try again.')
+      : error === 'load'
+        ? t(
+            'settings.voiceTranscribeOn.loadFailed',
+            'Could not read your choice. Select where to transcribe.'
+          )
+        : t('settings.voiceTranscribeOn.footer', 'Automatic uses this phone when it can.')
 
   const downloadTitle = t('settings.voiceTranscribeOn.download', 'Download for this phone')
   const downloadSize = downloadSizeText(t, onDeviceSpeechLocale(), intlLocale)
@@ -135,12 +169,14 @@ export function VoiceTranscribeOnSection() {
     <SettingsSection
       radioGroup
       title={t('settings.voiceTranscribeOn.heading', 'Transcribe on')}
-      footer={t('settings.voiceTranscribeOn.footer', 'Automatic uses this phone when it can.')}
+      footer={footer}
     >
       <ListRow
         key="automatic"
         title={t('settings.voiceTranscribeOn.automatic', 'Automatic')}
         selected={preference === 'automatic'}
+        busy={saving === 'automatic'}
+        disabled={disabled}
         onPress={() => choose('automatic')}
       />
       <ListRow
@@ -148,13 +184,16 @@ export function VoiceTranscribeOnSection() {
         title={t('settings.voiceTranscribeOn.phone', 'This phone')}
         subtitle={phoneStatusText(phone, t, intlLocale)}
         selected={preference === 'phone'}
-        disabled={phone?.status === 'unsupported'}
+        busy={saving === 'phone'}
+        disabled={disabled || phone?.status === 'unsupported'}
         onPress={() => choose('phone')}
       />
       <ListRow
         key="computer"
         title={t('settings.voiceTranscribeOn.computer', 'Computer')}
         selected={preference === 'computer'}
+        busy={saving === 'computer'}
+        disabled={disabled}
         onPress={() => choose('computer')}
       />
       {phone?.status === 'needs-download' || phone?.status === 'downloading' ? (

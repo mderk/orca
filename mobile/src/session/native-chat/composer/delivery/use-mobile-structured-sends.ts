@@ -38,7 +38,7 @@ function settleRecordedSend(id: string): void {
   if (entry) {
     settleMobileNativeChatOfflineSend(entry.scope, id, true)
   }
-  settleMobileNativeChatInFlightSend(id)
+  settleMobileNativeChatInFlightSend(id, 'recorded')
 }
 
 export type MobileStructuredSends = {

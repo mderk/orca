@@ -10,6 +10,7 @@ import {
 import { subscribeMobileUiLanguage, translate } from '../../i18n/mobile-i18n'
 import {
   localizeTerminalSelectionMenu,
+  terminalDocumentMarkup,
   TERMINAL_DOCUMENT_MARKUP
 } from '../terminal-webview-html/document-markup'
 import { TERMINAL_DOCUMENT_ELEMENT_STYLE } from '../terminal-webview-html/document-style'
@@ -76,11 +77,13 @@ function createPageWebglAddon(onFallback: (reason: string) => void) {
 export function mountTerminalWebDocument(
   host: HTMLElement,
   receive: (message: Record<string, unknown>) => void,
-  start: TerminalDocumentStart = { textScale: 1, shown: true }
+  start: TerminalDocumentStart & { canComment?: boolean } = { textScale: 1, shown: true }
 ): TerminalWebDocument {
   ensureDocumentStyle()
   host.classList.add(HOST_CLASS)
-  host.innerHTML = TERMINAL_DOCUMENT_MARKUP
+  host.innerHTML = start.canComment
+    ? terminalDocumentMarkup({ comment: translate('session.terminalSelection.comment', 'Comment') })
+    : TERMINAL_DOCUMENT_MARKUP
   const applyLocalizedLabels = () => {
     localizeTerminalSelectionMenu(host)
     const inputLabel = translate('session.terminal.inputLabel', 'Terminal input')
