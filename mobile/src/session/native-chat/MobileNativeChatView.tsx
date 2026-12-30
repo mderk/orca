@@ -332,6 +332,7 @@ export function MobileNativeChatView({
   const itemJump = useMobileNativeChatItemNavigation({
     navigation: itemNavigation ?? comments.navigation,
     rows: list.rows,
+    workRuns: turns.presentation.workRuns,
     rowKeys,
     ready: status === 'ready',
     hasMore,

@@ -61,7 +61,10 @@ import { isTransferableMobileImageBlock } from '../../composer/drafts/mobile-cre
 import { sayMobileNativeChatRewind } from '../../history/mobile-native-chat-rewind-copy'
 import { useMobileMessageTime } from '../messages/use-mobile-message-time'
 import { MobileNativeChatRewindContext } from './mobile-native-chat-rewind-context'
-import { MobileNativeChatRowOverlaysContext } from './mobile-native-chat-row-overlays'
+import {
+  isMobileChatQuoteSource,
+  MobileNativeChatRowOverlaysContext
+} from './mobile-native-chat-row-overlays'
 import { subscribeToNothing } from '../../../../../../src/shared/collections/subscribe-to-nothing'
 
 type Props = {
@@ -127,9 +130,9 @@ export function MobileNativeChatMessageActionsSheet({
       newChatOffer !== 'hidden' &&
       (text.trim().length > 0 || message.blocks.some(isTransferableMobileImageBlock))
   )
-  // Only agent replies are quotable, as on desktop and in the transcript.
+  const quotable = isMobileChatQuoteSource(message)
   const quote =
-    editDraft && message.role === 'assistant'
+    editDraft && quotable
       ? (passage: string) =>
           editDraft(
             (draft) =>
@@ -281,7 +284,7 @@ export function MobileNativeChatMessageActionsSheet({
           text={text}
           onClose={onClose}
           onComment={
-            message.role === 'assistant' && onComment
+            quotable && onComment
               ? (quote, offset) =>
                   onComment(quote, {
                     kind: 'chat',

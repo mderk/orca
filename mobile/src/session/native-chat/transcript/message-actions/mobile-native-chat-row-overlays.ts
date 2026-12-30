@@ -16,6 +16,10 @@ export const MobileNativeChatImageRowContext = createContext<string | undefined>
 
 export type MobileNativeChatRowActionsOptions = { rewindable?: true }
 
+export function isMobileChatQuoteSource(message: NativeChatMessage): boolean {
+  return message.role === 'assistant' || message.role === 'reasoning'
+}
+
 // Keep overlays above replaceable rows so echo/transcript swaps cannot close a selected image or actions sheet.
 export type MobileNativeChatRowOverlays = {
   inlineComments?: boolean

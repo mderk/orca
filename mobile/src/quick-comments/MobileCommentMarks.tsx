@@ -45,8 +45,13 @@ export function mobilePassageBounds(row: unknown, item: QuickComment) {
   if (typeof Element === 'undefined' || !(row instanceof Element)) {
     return null
   }
-  const source = row.querySelector('[data-comment-message]')
-  return source ? commentRange(source, item)?.getBoundingClientRect() : null
+  for (const source of row.querySelectorAll('[data-comment-message]')) {
+    const range = commentRange(source, item)
+    if (range) {
+      return range.getBoundingClientRect()
+    }
+  }
+  return null
 }
 
 // The full-screen picker has plain-text line breaks and markup that the rendered reply may omit.

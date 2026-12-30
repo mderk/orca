@@ -19,7 +19,10 @@ import { mobileNativeChatBotCardRow } from '../bot-cards/mobile-native-chat-bot-
 import { useMobileFoldedIntoBotRequest } from '../bot-cards/mobile-bot-request-folded-mail'
 import { MobileNativeChatTookOverRow } from '../MobileNativeChatBotRowNotes'
 import { mobileNativeChatBotItemRow } from './MobileNativeChatBotItemNoteRow'
-import { MobileNativeChatRowOverlaysContext } from '../message-actions/mobile-native-chat-row-overlays'
+import {
+  isMobileChatQuoteSource,
+  MobileNativeChatRowOverlaysContext
+} from '../message-actions/mobile-native-chat-row-overlays'
 import { MobileNativeChatUserMessageFold } from '../message-content/MobileNativeChatUserMessageFold'
 import { TextAttachmentActions } from '../message-actions/MobileNativeChatTextAttachmentActions'
 import { MobileNativeChatMessageMeta } from './MobileNativeChatMessageMeta'
@@ -161,11 +164,13 @@ function MobileNativeChatMessageImpl({
     [openSheet, rewindable]
   )
   // The phone WebView owns selection handles. A Pressable would intercept the same long press.
+  const quotable = isMobileChatQuoteSource(message)
+  const groupedThoughts = run && (run.thoughtsBefore.size > 0 || run.thoughtsAfter.length > 0)
   const selectInline =
     Platform.OS === 'web' &&
     inlineComments &&
-    message.role === 'assistant' &&
-    drawnProse.some(Chat.isTextBlock)
+    quotable &&
+    (isReasoning || groupedThoughts || drawnProse.some(Chat.isTextBlock))
   const onLongPress = selectInline ? undefined : openActions
   const bubbleStyle = [styles.content, isUser && styles.userBubble]
   const around = isUser ? slackMirrorPostMarked(message) : undefined
@@ -357,6 +362,7 @@ function MobileNativeChatMessageImpl({
                     blocks={drawnProse}
                     growingBlock={growingBlock}
                     paced={message.role === 'assistant'}
+                    quotable={quotable}
                     fontScale={fontScale}
                   >
                     {(block, index, shown) => proseRow(block, index, shown.text, shown.revealing)}
@@ -397,7 +403,7 @@ function MobileNativeChatMessageImpl({
                   fontScale={fontScale}
                   viewedImages={mobileNativeChatViewedImages(viewedImages, {
                     fontScale,
-                    onLongPress
+                    onLongPress: openActions
                   })}
                 />
               ) : null}
