@@ -6,7 +6,8 @@ below it, must consider every component around it:
 - find bar (overlay, top right of the transcript)
 - Jump to latest
 - worker island: folded pill and open list
-- question card (replaces the composer; the goal banner and MCP tray hide while it shows)
+- question or approval card (replaces the composer, or sits above it while an IME message is being typed;
+  the goal banner and MCP tray hide while it shows)
 - composer tray stack (`tray/NativeChatComposerTrayStack.tsx`): Tasks (portaled from the transcript), goal banner, MCP tray, and queued messages, tucked behind the composer when joined or standalone when detached
 - Quick Comments history above the composer, or the count in the attachment row while comments are pending
 - the composer itself (`editor/NativeChatComposerField.tsx`)

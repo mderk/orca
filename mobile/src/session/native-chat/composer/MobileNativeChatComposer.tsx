@@ -205,9 +205,13 @@ export function MobileNativeChatComposer({
   const filesUploading = files.some((file) => file.path === null)
   const micLive = micActive || micStarting === true || micProcessing === true
   // An attachment alone is a valid send (desktop parity), so it rides even with no text.
-  const commentsCanSend = hasComments && goal.chip === null
+  const commentsCanSend = !editSession && hasComments && goal.chip === null
+  // Saving an emptied edit deletes its message.
   const canSend =
-    (value.trim().length > 0 || attachmentCount > 0 || commentsCanSend) &&
+    (editSession !== undefined ||
+      value.trim().length > 0 ||
+      attachmentCount > 0 ||
+      commentsCanSend) &&
     !disabled &&
     !sendDisabled &&
     !sending &&
