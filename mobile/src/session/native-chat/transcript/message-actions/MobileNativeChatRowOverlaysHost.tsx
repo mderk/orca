@@ -99,8 +99,10 @@ export function MobileNativeChatRowOverlaysHost({
     const route = linkRouteRef.current
     openMobileWebLink(url, route.linkOpenMode, route.onOpenUrlInOrca, ask)
   }, [])
+  const inlineComments = Boolean(onCommentQuote && composerPresent)
   const overlays = useMemo(
     () => ({
+      inlineComments,
       openImage: (image: MobileNativeChatViewedImage) => setShown({ image }),
       registerImage: images.add,
       failImage: images.fail,
@@ -120,7 +122,7 @@ export function MobileNativeChatRowOverlaysHost({
       openLinkInOrca: onOpenUrlInOrca,
       reportComposerPresent: setComposerPresent
     }),
-    [setShown, openRewind, imageSource, images, routeLink, onOpenUrlInOrca]
+    [inlineComments, setShown, openRewind, imageSource, images, routeLink, onOpenUrlInOrca]
   )
   const openLink = useCallback(
     (url: string) => routeLink(url, (link) => setShown({ link })),
@@ -141,7 +143,7 @@ export function MobileNativeChatRowOverlaysHost({
         message={shown.actionsFor.message}
         rewindable={shown.actionsFor.rewindable}
         rewindUnavailableMessage={unavailableLine}
-        onQuote={onCommentQuote}
+        onComment={composerPresent ? onCommentQuote : undefined}
         editDraft={composerPresent ? editDraft : undefined}
         onClose={close}
       />

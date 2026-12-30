@@ -8,3 +8,5 @@ export function useMobileNativeChatSelectionQuote(): string | null {
 export function useMobileNativeChatSelectedTextIn(_body: RefObject<unknown>): string | null {
   return null
 }
+
+export function clearMobileChatSelection(): void {}

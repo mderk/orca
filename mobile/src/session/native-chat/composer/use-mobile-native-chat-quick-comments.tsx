@@ -76,8 +76,7 @@ export function useMobileNativeChatQuickComments(
         <MobileQuickComments
           key={scope}
           scope={scope}
-          quoteRequest={commentQuote}
-          onDismissQuote={dismissComment}
+          quoteRequest={null}
           onEditingChange={setEditing}
           waiting={offlineQueue.composerLock.offline || offlineQueue.sends.length > 0}
           mic={mic}
@@ -86,7 +85,16 @@ export function useMobileNativeChatQuickComments(
     composer: {
       onSend: send,
       hasComments,
-      onCommentSelection: scope ? onCommentSelection : undefined,
+      inlineComment:
+        scope && onCommentSelection && dismissComment && !questionAnswer.control.answering
+          ? {
+              scope,
+              quote: commentQuote?.quote,
+              pin: onCommentSelection,
+              close: dismissComment,
+              mic
+            }
+          : undefined,
       sendDisabled: editing || sendBlocked
     }
   }

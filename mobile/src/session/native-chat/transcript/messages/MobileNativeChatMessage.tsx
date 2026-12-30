@@ -1,6 +1,6 @@
 import { memo, useCallback, useContext, useLayoutEffect, useMemo, useRef } from 'react'
 import { MobileNativeChatUnsentNoticeUpdate } from './MobileNativeChatUnsentNoticeUpdate'
-import { Text, View } from 'react-native'
+import { Platform, Text, View } from 'react-native'
 import { MobileNativeChatLongPressContent as Content } from '../message-content/MobileNativeChatLongPressContent'
 import { splitNativeChatBlocks } from '../../../../../../src/shared/native-chat/tools/native-chat-tool-fold'
 import { nativeChatToolRunViewedImages } from '../../../../../../src/shared/native-chat/tools/native-chat-tool-viewed-images'
@@ -113,7 +113,7 @@ function MobileNativeChatMessageImpl({
   const isReasoning = isNativeChatThought(message)
   const { prose, tools: blocksOfTools } = splitNativeChatBlocks(message.blocks)
   const { asks, unansweredAsks, work: ownTools } = nativeChatAskRunBlocks(blocksOfTools)
-  const { openActions: openSheet } = useContext(MobileNativeChatRowOverlaysContext)
+  const { openActions: openSheet, inlineComments } = useContext(MobileNativeChatRowOverlaysContext)
   const run = useMemo(() => (workRun ? nativeChatWorkRunEntries(workRun) : null), [workRun])
   const tools = run?.blocks ?? ownTools
   const asides = useMobileNativeChatRunAsides(run, {
@@ -160,8 +160,13 @@ function MobileNativeChatMessageImpl({
     () => openSheet(pressedMessage.current, 'longPress', rewindable ? { rewindable } : undefined),
     [openSheet, rewindable]
   )
-  // Long-press opens the message's actions everywhere; Select text is one of them.
-  const onLongPress = openActions
+  // The phone WebView owns selection handles. A Pressable would intercept the same long press.
+  const selectInline =
+    Platform.OS === 'web' &&
+    inlineComments &&
+    message.role === 'assistant' &&
+    drawnProse.some(Chat.isTextBlock)
+  const onLongPress = selectInline ? undefined : openActions
   const bubbleStyle = [styles.content, isUser && styles.userBubble]
   const around = isUser ? slackMirrorPostMarked(message) : undefined
   const renderVisual = useContext(MobileNativeChatVisualContext) ?? undefined
@@ -287,7 +292,7 @@ function MobileNativeChatMessageImpl({
           block={block}
           userMessage={isUser}
           fontScale={fontScale}
-          onLongPress={onLongPress}
+          onLongPress={Chat.isTextBlock(block) ? onLongPress : openActions}
           renderVisual={message.role === 'assistant' ? renderVisual : undefined}
           text={groupPostText ?? text}
           growing={block === growingBlock}

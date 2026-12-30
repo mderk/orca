@@ -4,12 +4,12 @@ import {
   useState,
   useSyncExternalStore,
   type Dispatch,
-  type RefObject,
   type SetStateAction
 } from 'react'
 import {
   Alert,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -22,6 +22,7 @@ import {
   Copy,
   GitFork,
   MessageSquarePlus,
+  MessageSquare,
   Pencil,
   Quote,
   TextSelect,
@@ -67,7 +68,7 @@ type Props = {
   rewindUnavailableMessage?: string
   editDraft?: Dispatch<SetStateAction<string>>
   onClose: () => void
-  onQuote?: (quote: string) => void
+  onComment?: (quote: string) => void
 }
 
 export function MobileNativeChatMessageActionsSheet({
@@ -76,14 +77,14 @@ export function MobileNativeChatMessageActionsSheet({
   rewindUnavailableMessage,
   editDraft,
   onClose,
-  onQuote
+  onComment
 }: Props): React.JSX.Element {
   const t = useMobileTranslation()
   const clipboard = useClipboardWriter()
   const [sheetVisible, setSheetVisible] = useState(true)
-  const [selecting, setSelecting] = useState<'select' | 'comment' | null>(null)
+  const [selecting, setSelecting] = useState(false)
   // Wait for the drawer to unmount before presenting another native modal.
-  const afterCloseAction = useRef<'select' | 'comment' | 'rewind' | null>(null)
+  const afterCloseAction = useRef<'select' | 'rewind' | null>(null)
   // Streaming updates must not reset an active native text selection.
   const [text] = useState(() =>
     mobileNativeChatDisplayCopyText(message, t('bots.chat.nothingToReport', 'Nothing to report'))
@@ -184,15 +185,6 @@ export function MobileNativeChatMessageActionsSheet({
       afterCloseAction.current = 'select'
     }
   }
-  const commentAction: ActionSheetAction | null =
-    onQuote && message.role === 'assistant' && text.trim()
-      ? {
-          id: 'commentOnPassage',
-          label: t('chat.quickComments.onPassage', 'Comment on passage'),
-          icon: MessageSquarePlus,
-          onPress: () => void (afterCloseAction.current = 'comment')
-        }
-      : null
   const fallbackAction: ActionSheetAction | null =
     fork && newChatListed
       ? {
@@ -232,8 +224,8 @@ export function MobileNativeChatMessageActionsSheet({
         onAfterClose={() => {
           const next = afterCloseAction.current
           afterCloseAction.current = null
-          if (next === 'select' || next === 'comment') {
-            setSelecting(next)
+          if (next === 'select') {
+            setSelecting(true)
             return
           }
           onClose()
@@ -267,7 +259,6 @@ export function MobileNativeChatMessageActionsSheet({
                       ]
                     : []),
                   selectTextAction,
-                  ...(commentAction ? [commentAction] : []),
                   ...(fork && forkListed
                     ? [
                         {
@@ -287,8 +278,8 @@ export function MobileNativeChatMessageActionsSheet({
         <SelectTextScreen
           text={text}
           onClose={onClose}
-          onComment={selecting === 'comment' ? onQuote : undefined}
-          onQuote={selecting === 'select' ? quote : undefined}
+          onComment={message.role === 'assistant' ? onComment : undefined}
+          onQuote={quote}
         />
       ) : null}
     </>
@@ -311,8 +302,10 @@ function SelectTextScreen({
   const t = useMobileTranslation()
   const bodyRef = useRef<TextInstance | null>(null)
   const insets = useWindowSafeAreaInsets()
-  const [selected, setSelected] = useState('')
-  const comment = t('chat.quickComments.comment', 'Comment')
+  const [nativeSelection, setNativeSelection] = useState('')
+  const webSelection = useMobileNativeChatSelectedTextIn(bodyRef)
+  const nativePicker = Platform.OS !== 'web' && Boolean(onComment)
+  const passage = nativePicker ? nativeSelection : webSelection
   // In the web shell, system Back reaches the shell's claim stack, not this Modal: without a claim it closes the chat underneath.
   useBackClaim(() => {
     onClose()
@@ -335,107 +328,131 @@ function SelectTextScreen({
           <Text style={styles.title} numberOfLines={1}>
             {t('chat.messageActionsSheet.selectText', 'Select text')}
           </Text>
-          <View style={styles.headerActions}>
-            {onQuote ? (
-              <SelectedTextQuoteButton
-                bodyRef={bodyRef}
-                onQuote={(passage) => {
-                  onQuote(passage)
-                  onClose()
-                }}
-              />
-            ) : null}
-            <Pressable
-              onPress={onClose}
-              accessibilityLabel={t('common.close', 'Close')}
-              accessibilityRole="button"
-              style={({ pressed }) => [paddedIconButton, pressed && pressedStyle]}
-            >
-              <X size={20} color={colors.textSecondary} />
-            </Pressable>
-          </View>
+          <Pressable
+            onPress={onClose}
+            accessibilityLabel={t('common.close', 'Close')}
+            accessibilityRole="button"
+            style={({ pressed }) => [paddedIconButton, pressed && pressedStyle]}
+          >
+            <X size={20} color={colors.textSecondary} />
+          </Pressable>
         </View>
-        <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
-          {onComment ? (
-            <TextInput
-              accessibilityLabel={t('chat.quickComments.selectPassage', 'Select a passage')}
-              style={styles.text}
-              value={text}
-              multiline
-              showSoftInputOnFocus={false}
-              scrollEnabled={false}
-              selectTextOnFocus={false}
-              underlineColorAndroid="transparent"
-              selectionColor={colors.accentBlue}
-              onChangeText={() => setSelected('')}
-              onSelectionChange={({ nativeEvent: { selection } }) =>
-                setSelected(text.slice(selection.start, selection.end).trim())
-              }
-            />
-          ) : (
+        {nativePicker ? (
+          <TextInput
+            accessibilityLabel={t('chat.quickComments.selectPassage', 'Select a passage')}
+            style={[styles.text, styles.body, styles.nativePicker]}
+            value={text}
+            multiline
+            showSoftInputOnFocus={false}
+            underlineColorAndroid="transparent"
+            selectionColor={colors.accentBlue}
+            onChangeText={() => setNativeSelection('')}
+            onSelectionChange={({ nativeEvent: { selection } }) =>
+              setNativeSelection(text.slice(selection.start, selection.end).trim())
+            }
+          />
+        ) : (
+          <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
             <Text ref={bodyRef} selectable style={styles.text}>
               {text}
             </Text>
-          )}
-        </ScrollView>
-        {onComment ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityState={{ disabled: !selected }}
-            disabled={!selected}
-            style={({ pressed }) => [
-              styles.comment,
-              !selected && styles.disabled,
-              pressed && pressedStyle
-            ]}
-            onPress={() => {
-              onClose()
-              onComment(selected)
-            }}
-          >
-            <Text style={styles.commentLabel}>{comment}</Text>
-          </Pressable>
+          </ScrollView>
+        )}
+        {onComment || (onQuote && Platform.OS === 'web') ? (
+          <View style={styles.footer}>
+            {passage ? (
+              <PassageActions
+                passage={passage}
+                onQuote={
+                  onQuote &&
+                  ((value) => {
+                    onQuote(value)
+                    onClose()
+                  })
+                }
+                onComment={
+                  onComment &&
+                  ((value) => {
+                    onClose()
+                    onComment(value)
+                  })
+                }
+              />
+            ) : (
+              <Text style={styles.hint}>
+                {t(
+                  'chat.quickComments.selectionHint',
+                  'Hold a word, then drag the handles to select text.'
+                )}
+              </Text>
+            )}
+          </View>
         ) : null}
       </View>
     </Modal>
   )
 }
 
-/** Its own component, so a dragged selection handle redraws only this button. */
-function SelectedTextQuoteButton({
-  bodyRef,
-  onQuote
+function PassageActions({
+  passage,
+  onQuote,
+  onComment
 }: {
-  bodyRef: RefObject<TextInstance | null>
-  onQuote: (passage: string) => void
-}): React.JSX.Element | null {
+  passage: string
+  onQuote?: (passage: string) => void
+  onComment?: (passage: string) => void
+}): React.JSX.Element {
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
-  const passage = useMobileNativeChatSelectedTextIn(bodyRef)
-  if (passage === null) {
-    return null
-  }
-  const label = t('chat.selectionQuote.action', 'Quote')
   return (
-    <Pressable
-      onPress={() => onQuote(passage)}
-      {...KEEP_SELECTION_PROPS}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityHint={t(
-        'chat.selectionQuote.hint',
-        'Adds the selected text to your message as a quote'
-      )}
-      style={({ pressed }) => [styles.quote, pressed && pressedStyle]}
-    >
-      <Quote size={16} color={colors.textSecondary} strokeWidth={2} />
-      <Text style={styles.quoteLabel}>{label}</Text>
-    </Pressable>
+    <View style={styles.actions} {...KEEP_SELECTION_PROPS}>
+      {onQuote ? (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityHint={t(
+            'chat.selectionQuote.hint',
+            'Adds the selected text to your message as a quote'
+          )}
+          style={({ pressed }) => [styles.action, pressed && pressedStyle]}
+          onPress={() => onQuote(passage)}
+        >
+          <Quote size={16} color={colors.textSecondary} />
+          <Text style={styles.label}>{t('chat.selectionQuote.action', 'Quote')}</Text>
+        </Pressable>
+      ) : null}
+      {onComment ? (
+        <Pressable
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.action, pressed && pressedStyle]}
+          onPress={() => onComment(passage)}
+        >
+          <MessageSquare size={16} color={colors.textSecondary} />
+          <Text style={styles.label}>{t('chat.quickComments.comment', 'Comment')}</Text>
+        </Pressable>
+      ) : null}
+    </View>
   )
 }
 
 const stylesSheet = themedStyleSheet((colors) => ({
+  actions: { flexDirection: 'row', alignItems: 'stretch' },
+  action: {
+    flex: 1,
+    minHeight: 44,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: spacing.sm,
+    gap: spacing.sm
+  },
+  label: {
+    flexShrink: 1,
+    color: colors.textPrimary,
+    fontSize: typography.bodySize,
+    fontWeight: '600'
+  },
+
   screen: { flex: 1, backgroundColor: colors.bgBase },
   header: {
     flexDirection: 'row',
@@ -452,20 +469,20 @@ const stylesSheet = themedStyleSheet((colors) => ({
     fontSize: typography.titleSize,
     fontWeight: '600'
   },
-  headerActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
-  // Laid out as tall as the close button, with its 44 pt target.
-  quote: {
-    height: paddedIconButton.height,
-    marginVertical: paddedIconButton.margin,
-    paddingHorizontal: spacing.sm,
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs
+  nativePicker: { flex: 1, textAlignVertical: 'top' },
+  footer: {
+    minHeight: 44,
+    justifyContent: 'center',
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: colors.borderSubtle
   },
-  quoteLabel: { color: colors.textSecondary, fontSize: typography.bodySize, fontWeight: '600' },
-  comment: { alignItems: 'center', padding: spacing.md, backgroundColor: colors.bgRaised },
-  commentLabel: { color: colors.textPrimary, fontSize: typography.bodySize, fontWeight: '600' },
-  disabled: { opacity: 0.4 },
+  hint: {
+    paddingHorizontal: spacing.lg,
+    paddingVertical: spacing.sm,
+    fontSize: typography.metaSize,
+    color: colors.textSecondary,
+    textAlign: 'center'
+  },
   body: { padding: spacing.lg },
   text: { color: colors.textPrimary, fontSize: typography.bodySize, lineHeight: 22 }
 }))

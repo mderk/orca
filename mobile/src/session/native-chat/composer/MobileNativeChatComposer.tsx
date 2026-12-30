@@ -1,3 +1,8 @@
+import { MobileInlineComment } from './quotes/MobileInlineComment'
+import {
+  appendNativeChatQuote,
+  formatNativeChatQuote
+} from '../../../../../src/shared/native-chat/input/quotes/native-chat-quote-selection'
 import { MobileSlackMirrorItem } from '../slack-mirror/MobileSlackMirrorItem'
 import { getNativeChatAgentProfile } from '../../../../../src/shared/native-chat/input/commands/native-chat-agent-profiles'
 import {
@@ -72,7 +77,7 @@ export function MobileNativeChatComposer({
   value,
   onChangeText,
   hasComments = false,
-  onCommentSelection,
+  inlineComment,
   onSend,
   sendSurfaceId,
   getSendCompletionGeneration,
@@ -314,9 +319,7 @@ export function MobileNativeChatComposer({
         {orca.usageSheet}
         {goal.strip}
         {readOnly ? null : (
-          <MobileNativeChatEdgeTabs
-            {...{ value, onChangeText, fieldRef, hidden, editSession, onCommentSelection }}
-          />
+          <MobileNativeChatEdgeTabs {...{ value, onChangeText, fieldRef, hidden, editSession }} />
         )}
         <Animated.View style={[styles.bar, collapse.frame]} testID="native-chat-composer">
           <View
@@ -427,7 +430,7 @@ export function MobileNativeChatComposer({
       </View>
     </View>
   )
-  return (
+  const composer = (
     <MobileNativeChatComposerAllocation
       anchorRef={groupRef}
       fieldRef={fieldRef}
@@ -435,5 +438,22 @@ export function MobileNativeChatComposer({
     >
       {content}
     </MobileNativeChatComposerAllocation>
+  )
+  if (!inlineComment || editSession || readOnly) {
+    return composer
+  }
+  return (
+    <MobileInlineComment
+      key={inlineComment.scope}
+      comment={inlineComment}
+      offline={offline || disabled}
+      onQuote={(passage) => {
+        onChangeText(
+          hidden.stripEdit(value, appendNativeChatQuote(value, formatNativeChatQuote(passage)))
+        )
+      }}
+    >
+      {composer}
+    </MobileInlineComment>
   )
 }

@@ -7,9 +7,22 @@ import {
   useSyncExternalStore
 } from 'react'
 import { Pressable, ScrollView, StyleSheet, Text, View, type TextInputInstance } from 'react-native'
-import { ChevronDown, ChevronRight, MessageSquare, Pencil, X } from 'lucide-react-native'
+import {
+  Check,
+  ChevronDown,
+  ChevronRight,
+  MessageSquare,
+  Pencil,
+  Quote,
+  X
+} from 'lucide-react-native'
 import { quickComments, type QuickComment } from '../../../src/shared/quick-comments'
 import { BottomDrawer } from '../components/bottom-drawer/BottomDrawer'
+import {
+  composerInputStylesSheet,
+  COMPOSER_CONTROL_HIT_SLOP,
+  linesHeight
+} from '../components/composer-input/composer-input-styles'
 import { TextField } from '../components/composer-input/TextField'
 import { SheetHeader } from '../components/nav-bar/SheetHeader'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
@@ -170,10 +183,11 @@ export function MobileQuickComments({
   )
 }
 
-function QuickCommentEditor({
+export function QuickCommentEditor({
   quote,
   initialBody,
   target,
+  inline,
   mic,
   onCancel,
   onSave
@@ -181,6 +195,7 @@ function QuickCommentEditor({
   quote: string
   initialBody: string
   target: string
+  inline?: { pin: () => void; quote: () => void }
   mic?: MobileNativeChatMicProps
   onCancel: () => void
   onSave: (body: string) => void
@@ -220,45 +235,109 @@ function QuickCommentEditor({
     }
   }, [target])
   const label = t('chat.quickComments.comment', 'Comment')
-  const micBusy = mic?.micActive || mic?.micStarting || mic?.micProcessing
+  const micBusy = Boolean(mic?.micActive || mic?.micStarting || mic?.micProcessing)
+  const canSave = Boolean(body.trim()) && !micBusy
+  const save = () => {
+    if (canSave) {
+      onSave(body.trim())
+    }
+  }
+  const inputs = useThemedStyles(composerInputStylesSheet)
+  const colors = useMobileColors()
   return (
-    <>
-      <SheetHeader
-        title={label}
-        leading={{ label: t('common.cancel', 'Cancel'), onPress: onCancel }}
-        trailing={{
-          label: t('common.save', 'Save'),
-          disabled: !body.trim() || Boolean(micBusy),
-          onPress: () => onSave(body.trim())
-        }}
-      />
-      <Text style={styles.editorQuote} numberOfLines={4}>
-        {quote}
-      </Text>
+    <View style={inline ? [inputs.box, styles.inline] : undefined} onTouchStart={inline?.pin}>
+      {inline ? (
+        <View style={styles.selection}>
+          <ScrollView
+            style={styles.excerpt}
+            keyboardShouldPersistTaps="handled"
+            nestedScrollEnabled
+          >
+            <Text style={styles.quote}>{quote}</Text>
+          </ScrollView>
+          {!body && !micBusy ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('chat.selectionQuote.action', 'Quote')}
+              style={({ pressed }) => [inputs.ghostButton, pressed && pressedStyle]}
+              onPress={inline.quote}
+              hitSlop={COMPOSER_CONTROL_HIT_SLOP}
+            >
+              <Quote size={17} color={colors.textSecondary} />
+            </Pressable>
+          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('common.cancel', 'Cancel')}
+            style={({ pressed }) => [inputs.ghostButton, pressed && pressedStyle]}
+            disabled={micBusy}
+            onPress={onCancel}
+            hitSlop={COMPOSER_CONTROL_HIT_SLOP}
+          >
+            <X size={18} color={micBusy ? colors.textMuted : colors.textSecondary} />
+          </Pressable>
+        </View>
+      ) : (
+        <>
+          <SheetHeader
+            title={label}
+            leading={{ label: t('common.cancel', 'Cancel'), onPress: onCancel }}
+            trailing={{ label: t('common.save', 'Save'), disabled: !canSave, onPress: save }}
+          />
+          <ScrollView
+            style={styles.passage}
+            keyboardShouldPersistTaps="handled"
+            nestedScrollEnabled
+          >
+            <Text style={styles.quote}>{quote}</Text>
+          </ScrollView>
+        </>
+      )}
       <TextField
         inputRef={field}
-        style={styles.editorField}
+        style={inline ? styles.inlineField : styles.editorField}
         accessibilityLabel={label}
         placeholder={label}
         value={body}
         onChangeText={updateBody}
-        onFocus={() => focusMobileNativeChatTextDestination(target)}
+        onFocus={() => {
+          inline?.pin()
+          focusMobileNativeChatTextDestination(target)
+        }}
         onBlur={() => blurMobileNativeChatTextDestination(target)}
         onSelectionChange={({ nativeEvent: { selection } }) =>
           dictation.readSelection({ ...selection, text: body })
         }
         multiline
-        autoFocus
+        autoFocus={!inline}
         trailing={
-          mic ? (
-            <MobileNativeChatComposerMic {...mic} targetScope={target} disabled={false} />
-          ) : null
+          <View style={styles.controls}>
+            {mic ? (
+              <MobileNativeChatComposerMic {...mic} targetScope={target} disabled={false} />
+            ) : null}
+            {inline ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={t('common.save', 'Save')}
+                disabled={!canSave}
+                onPress={save}
+                hitSlop={COMPOSER_CONTROL_HIT_SLOP}
+                style={({ pressed }) => [
+                  inputs.sendButton,
+                  !canSave && inputs.sendButtonDisabled,
+                  pressed && pressedStyle
+                ]}
+              >
+                <Check size={18} color={canSave ? colors.bgBase : colors.textMuted} />
+              </Pressable>
+            ) : null}
+          </View>
         }
       />
       {dictation.preview?.text ? (
         <Text style={styles.editorQuote}>{dictation.preview.text}</Text>
       ) : null}
-    </>
+    </View>
   )
 }
 
@@ -296,6 +375,21 @@ const stylesSheet = themedStyleSheet((colors) => ({
   },
   body: { ...type.chatBody, color: colors.textPrimary },
   action: { padding: spacing.md },
+  controls: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  inline: { padding: spacing.sm },
+  inlineField: { backgroundColor: 'transparent', paddingHorizontal: 0, paddingLeft: spacing.sm },
+  selection: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingLeft: spacing.sm
+  },
+  excerpt: { flex: 1, maxHeight: linesHeight(3) },
+  passage: {
+    maxHeight: 128,
+    marginHorizontal: spacing.lg,
+    marginVertical: spacing.sm
+  },
   editorQuote: {
     ...type.chatMeta,
     color: colors.textSecondary,

@@ -18,6 +18,7 @@ export type MobileNativeChatRowActionsOptions = { rewindable?: true }
 
 // Keep overlays above replaceable rows so echo/transcript swaps cannot close a selected image or actions sheet.
 export type MobileNativeChatRowOverlays = {
+  inlineComments?: boolean
   /** Absent outside a transcript's overlay host, where no viewer can open. */
   openImage?: (image: MobileNativeChatViewedImage) => void
   /** A drawn transcript image, loaded or not, joins the set its viewer steps through; `node` is its thumbnail, which orders it. Returns its removal. */

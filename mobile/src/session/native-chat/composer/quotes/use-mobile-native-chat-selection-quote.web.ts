@@ -52,3 +52,9 @@ function selectedTextIn(body: unknown): string | null {
   // Handles can run past the text; only what is inside it was meant.
   return range.intersectsNode(body) ? clampRangeTo(range, body).toString().trim() || null : null
 }
+
+export function clearMobileChatSelection(): void {
+  if (readQuote() !== null) {
+    document.getSelection()?.removeAllRanges()
+  }
+}
