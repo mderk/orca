@@ -27,20 +27,6 @@ if (
     or min(before, daemon) < 2
 ):
     raise SystemExit("Invalid application or daemon PID")
-children = []
-for row in sp.check_output(
-    ["/bin/ps", "-ax", "-o", "pid=,ppid=,comm="], text=True
-).splitlines():
-    parts = row.split(None, 2)
-    if (
-        len(parts) == 3
-        and parts[1] == str(daemon)
-        and parts[2].endswith("/orca-terminal-host")
-    ):
-        children.append(parts[0])
-if len(children) != 1:
-    raise SystemExit("Expected one terminal host")
-terminal_host = int(children[0])
 env = {
     "HOME": str(home),
     "USER": os.environ["USER"],
@@ -87,9 +73,41 @@ def launch(app):
     )
 
 
+def terminal_hosts():
+    # Detached PTY hosts can outlive their original daemon.
+    hosts = {}
+    for path in (root / "daemon").glob("pty-host-v*.pid"):
+        row = info(path)
+        pid = row["pid"]
+        endpoint = path.with_suffix(".sock")
+        require(type(pid) is int and pid > 1, "Invalid terminal host PID")
+        binary = running(pid)
+        if not binary:
+            continue
+        require(
+            binary.endswith("/orca-terminal-host")
+            and binary == row["binaryPath"]
+            and str(endpoint) == row["endpoint"]
+            and endpoint.is_socket()
+            and endpoint.owner() == home.owner(),
+            "Terminal host identity mismatch",
+        )
+        files = sp.check_output(
+            ["/usr/sbin/lsof", "-nP", "-a", "-p", str(pid), "-U", "-Fn"],
+            text=True, timeout=10,
+        )
+        require(f"n{endpoint}" in files.splitlines(), "Terminal host socket mismatch")
+        hosts[path.name] = (pid, binary)
+    require("pty-host-v2.pid" in hosts, "Expected active v75 terminal host")
+    return hosts
+
+
+original_hosts = terminal_hosts()
+
+
 def daemon_status():
-    return running(daemon).endswith("/Orca Agents") and running(terminal_host).endswith(
-        "/orca-terminal-host"
+    return running(daemon).endswith("/Orca Agents") and all(
+        running(pid) == binary for pid, binary in original_hosts.values()
     )
 
 
@@ -245,7 +263,7 @@ if os.environ.get("MDERK_OFFER") == "1":
     sys.exit(0)
 if os.environ.get("ORCA_VERIFY_ONLY") == "1":
     announce(
-        "Validated staged package and running processes", before, daemon, terminal_host
+        "Validated staged package and running processes", before, daemon, len(original_hosts)
     )
     sys.exit(0)
 original_inode = fork.stat().st_ino
