@@ -17,7 +17,7 @@ export function showsCodexChatComposer(
   lines: readonly string[],
   cursorInComposer: boolean
 ): boolean {
-  const prompt = lines.findLastIndex((line) => /^\s*›/.test(line))
+  const prompt = lines.findLastIndex((line) => /^\s*\u203a/.test(line))
   if (prompt === -1 || !lines[prompt].startsWith('›')) {
     return false
   }
@@ -41,7 +41,9 @@ export function showsCodexChatComposer(
     (body.length > 0 &&
       lines
         .slice(prompt + 1)
-        .some((line) => /^\s*(?:gpt-\S+|o\d\S*)(?:\s+[\w-]+){0,2}\s+[·•]\s+\S/i.test(line)))
+        .some((line) =>
+          /^\s*(?:gpt-\S+|o\d\S*)(?:\s+[\w-]+){0,2}\s+[\u00b7\u2022]\s+\S/i.test(line)
+        ))
   )
 }
 
