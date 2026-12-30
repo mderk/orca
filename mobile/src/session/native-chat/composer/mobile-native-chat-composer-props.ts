@@ -1,3 +1,7 @@
+import type {
+  MobileQuickCommentQuote,
+  PinPassage
+} from '../../../quick-comments/MobileQuickComments'
 import type { TextInputInstance } from 'react-native'
 import type { NativeChatSendFollowUp } from '../../../../../src/shared/native-chat/input/composer/native-chat-follow-up-behavior'
 import type { NativeChatSkillDiscoverySnapshot } from '../../../../../src/shared/native-chat/input/composer/native-chat-picker-items'
@@ -33,7 +37,8 @@ export type MobileNativeChatComposerProps = MobileNativeChatMicProps & {
   inlineComment?: {
     scope: string
     quote?: string
-    pin: (quote: string) => void
+    location?: MobileQuickCommentQuote['location']
+    pin: PinPassage
     close: () => void
     mic?: MobileNativeChatMicProps
   }

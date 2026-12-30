@@ -1,3 +1,4 @@
+import type { PinPassage } from '../../../../quick-comments/MobileQuickComments'
 import {
   useCallback,
   useLayoutEffect,
@@ -62,7 +63,7 @@ export function MobileNativeChatRowOverlaysHost({
   /** The chat's "Rewind to here"; absent where it can't rewind. */
   rewind?: AgentSessionRewindSurface
   rewindUnavailable?: MobileNativeChatRewindUnavailable | null
-  onCommentQuote?: (quote: string) => void
+  onCommentQuote?: PinPassage
   /** The chat composer's draft, which Select text can quote into; absent where there is no composer. */
   editDraft?: Dispatch<SetStateAction<string>>
   children?: React.ReactNode

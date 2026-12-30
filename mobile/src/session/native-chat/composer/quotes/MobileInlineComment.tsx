@@ -8,7 +8,7 @@ import { mobileNativeChatComposerStylesSheet } from '../field/mobile-native-chat
 import type { MobileNativeChatComposerProps } from '../mobile-native-chat-composer-props'
 import {
   clearMobileChatSelection,
-  useMobileNativeChatSelectionQuote
+  useMobileSelectedPassage
 } from './use-mobile-native-chat-selection-quote'
 
 export function MobileInlineComment({
@@ -23,10 +23,11 @@ export function MobileInlineComment({
   children: ReactNode
 }) {
   const styles = useThemedStyles(mobileNativeChatComposerStylesSheet)
-  const selection = useMobileNativeChatSelectionQuote()
+  const selection = useMobileSelectedPassage()
   const { scope, mic, pin, close } = comment
   const recording = mic?.micActive || mic?.micStarting || mic?.micProcessing
-  const passage = comment.quote ?? (recording ? null : selection)
+  const passage = comment.quote ?? (recording ? null : selection?.text)
+  const location = comment.quote ? comment.location : selection?.location
   const dismiss = () => {
     clearMobileChatSelection()
     close()
@@ -52,7 +53,7 @@ export function MobileInlineComment({
             inline={{
               pin: () => {
                 if (!comment.quote) {
-                  pin(passage)
+                  pin(passage, location)
                 }
               },
               quote: () => {
@@ -62,7 +63,7 @@ export function MobileInlineComment({
             }}
             onCancel={dismiss}
             onSave={(body) => {
-              quickComments.add(scope, passage, body)
+              quickComments.add(scope, passage, body, location)
               dismiss()
             }}
           />

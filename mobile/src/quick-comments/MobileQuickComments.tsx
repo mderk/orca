@@ -14,6 +14,7 @@ import {
   MessageSquare,
   Pencil,
   Quote,
+  Trash2,
   X
 } from 'lucide-react-native'
 import { quickComments, type QuickComment } from '../../../src/shared/quick-comments'
@@ -39,7 +40,12 @@ import {
   focusMobileNativeChatTextDestination
 } from '../session/native-chat/composer/drafts/mobile-native-chat-draft-inputs'
 
-export type MobileQuickCommentQuote = { quote: string; token: number }
+export type MobileQuickCommentQuote = {
+  quote: string
+  token: number
+  location?: QuickComment['location']
+}
+export type PinPassage = (quote: string, location?: QuickComment['location']) => void
 const noComments: readonly QuickComment[] = []
 
 export function useQuickComments(scope: string | null): readonly QuickComment[] {
@@ -54,6 +60,8 @@ export function MobileQuickComments({
   scope,
   quoteRequest,
   onDismissQuote,
+  onJump,
+  missing,
   onEditingChange,
   waiting = false,
   mic
@@ -61,6 +69,8 @@ export function MobileQuickComments({
   scope: string
   quoteRequest: MobileQuickCommentQuote | null
   onDismissQuote?: () => void
+  missing?: boolean
+  onJump?: (comment: QuickComment) => void
   onEditingChange?: (editing: boolean) => void
   waiting?: boolean
   mic?: MobileNativeChatMicProps
@@ -85,6 +95,7 @@ export function MobileQuickComments({
     count: comments.length
   })
 
+  const jumpLabel = t('chat.quickComments.jump', 'Go to passage')
   const close = () => {
     setEditing(null)
     if (requested) {
@@ -111,6 +122,14 @@ export function MobileQuickComments({
             <MessageSquare size={15} color={colors.textSecondary} />
             <Text style={styles.summaryText}>{toggleLabel}</Text>
           </Pressable>
+          {missing ? (
+            <Text accessibilityLiveRegion="polite" style={styles.waiting}>
+              {t(
+                'chat.quickComments.missing',
+                'Could not find the original passage. Your comment was kept.'
+              )}
+            </Text>
+          ) : null}
           {waiting ? (
             <Text style={styles.waiting}>
               {t(
@@ -126,8 +145,19 @@ export function MobileQuickComments({
                   <Pressable
                     style={({ pressed }) => [styles.entry, pressed && pressedStyle]}
                     accessibilityRole="button"
-                    accessibilityHint={t('chat.quickComments.edit', 'Edit comment')}
-                    onPress={() => setEditing(comment)}
+                    accessibilityHint={
+                      onJump && comment.location?.kind === 'chat'
+                        ? jumpLabel
+                        : t('chat.quickComments.edit', 'Edit comment')
+                    }
+                    onPress={() => {
+                      if (onJump && comment.location?.kind === 'chat') {
+                        setExpanded(false)
+                        onJump(comment)
+                      } else {
+                        setEditing(comment)
+                      }
+                    }}
                   >
                     <Text style={styles.quote} numberOfLines={2}>
                       {comment.quote}
@@ -150,7 +180,7 @@ export function MobileQuickComments({
                     style={({ pressed }) => [styles.action, pressed && pressedStyle]}
                     onPress={() => quickComments.remove(scope, comment.id)}
                   >
-                    <X size={18} color={colors.textSecondary} />
+                    <Trash2 size={16} color={colors.textSecondary} />
                   </Pressable>
                 </View>
               ))}

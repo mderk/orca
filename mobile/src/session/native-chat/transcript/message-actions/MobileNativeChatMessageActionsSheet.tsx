@@ -1,3 +1,5 @@
+import { mobilePickerOffset } from '../../../../quick-comments/MobileCommentMarks'
+import type { PinPassage } from '../../../../quick-comments/MobileQuickComments'
 import {
   useContext,
   useRef,
@@ -68,7 +70,7 @@ type Props = {
   rewindUnavailableMessage?: string
   editDraft?: Dispatch<SetStateAction<string>>
   onClose: () => void
-  onComment?: (quote: string) => void
+  onComment?: PinPassage
 }
 
 export function MobileNativeChatMessageActionsSheet({
@@ -278,7 +280,16 @@ export function MobileNativeChatMessageActionsSheet({
         <SelectTextScreen
           text={text}
           onClose={onClose}
-          onComment={message.role === 'assistant' ? onComment : undefined}
+          onComment={
+            message.role === 'assistant' && onComment
+              ? (quote, offset) =>
+                  onComment(quote, {
+                    kind: 'chat',
+                    messageId: message.id,
+                    offset: mobilePickerOffset(message.id, text, quote, offset)
+                  })
+              : undefined
+          }
           onQuote={quote}
         />
       ) : null}
@@ -295,17 +306,18 @@ function SelectTextScreen({
   text: string
   onQuote?: (quote: string) => void
   onClose: () => void
-  onComment?: (quote: string) => void
+  onComment?: (quote: string, offset?: number) => void
 }): React.JSX.Element {
   const colors = useMobileColors()
   const styles = useThemedStyles(stylesSheet)
   const t = useMobileTranslation()
   const bodyRef = useRef<TextInstance | null>(null)
   const insets = useWindowSafeAreaInsets()
-  const [nativeSelection, setNativeSelection] = useState('')
+  const [nativeSelection, setNativeSelection] = useState({ text: '', offset: 0 })
   const webSelection = useMobileNativeChatSelectedTextIn(bodyRef)
   const nativePicker = Platform.OS !== 'web' && Boolean(onComment)
-  const passage = nativePicker ? nativeSelection : webSelection
+  const selected = nativePicker ? nativeSelection : webSelection
+  const passage = selected?.text
   // In the web shell, system Back reaches the shell's claim stack, not this Modal: without a claim it closes the chat underneath.
   useBackClaim(() => {
     onClose()
@@ -346,9 +358,12 @@ function SelectTextScreen({
             showSoftInputOnFocus={false}
             underlineColorAndroid="transparent"
             selectionColor={colors.accentBlue}
-            onChangeText={() => setNativeSelection('')}
+            onChangeText={() => setNativeSelection({ text: '', offset: 0 })}
             onSelectionChange={({ nativeEvent: { selection } }) =>
-              setNativeSelection(text.slice(selection.start, selection.end).trim())
+              setNativeSelection({
+                text: text.slice(selection.start, selection.end).trim(),
+                offset: selection.start
+              })
             }
           />
         ) : (
@@ -374,7 +389,7 @@ function SelectTextScreen({
                   onComment &&
                   ((value) => {
                     onClose()
-                    onComment(value)
+                    onComment(value, selected?.offset)
                   })
                 }
               />

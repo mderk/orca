@@ -1,3 +1,4 @@
+import { MobileCommentMarksContext } from '../../quick-comments/MobileCommentMarks'
 import { isBotGroupMemberSession } from '../../../../src/shared/bots/groups/bot-group'
 import { useMobileBotUpdateList } from './transcript/projection/use-mobile-bot-update-list'
 import { MobileNativeChatWaitingOnYouContext } from './transcript/turn-state/mobile-native-chat-waiting-on-you'
@@ -305,10 +306,10 @@ export function MobileNativeChatView({
     workerDock,
     fontScale,
     keyOf: rowKeys.keyOf,
-    itemNavigation
+    itemNavigation: itemNavigation ?? comments.navigation
   })
   const itemJump = useMobileNativeChatItemNavigation({
-    navigation: itemNavigation,
+    navigation: itemNavigation ?? comments.navigation,
     rows: list.rows,
     rowKeys,
     ready: status === 'ready',
@@ -433,14 +434,16 @@ export function MobileNativeChatView({
               <MobileWorkerApprovalReceiptsContext value={workerReceipts}>
                 <MobileNativeChatWaitingOnYouContext value={waitingOnYou}>
                   <MobileNativeChatChangedFilesCardContext value={drawsChangedFilesCard}>
-                    <MobileNativeChatRowList
-                      {...list}
-                      {...{ tail, rowKeys, footer, emptyStateView, onScroll, layoutKey }}
-                      {...{ header, hasHeader: hasMore === true, onNearTop: loadEarlierNearTop }}
-                      onUnderfilled={underfill.fill}
-                      {...{ roots: disclosures.roots, contentContainerStyle: styles.listContent }}
-                      {...{ itemJump, pinchGesture, promptCardState }}
-                    />
+                    <MobileCommentMarksContext value={comments.marks}>
+                      <MobileNativeChatRowList
+                        {...list}
+                        {...{ tail, rowKeys, footer, emptyStateView, onScroll, layoutKey }}
+                        {...{ header, hasHeader: hasMore === true, onNearTop: loadEarlierNearTop }}
+                        onUnderfilled={underfill.fill}
+                        {...{ roots: disclosures.roots, contentContainerStyle: styles.listContent }}
+                        {...{ itemJump, pinchGesture, promptCardState }}
+                      />
+                    </MobileCommentMarksContext>
                   </MobileNativeChatChangedFilesCardContext>
                 </MobileNativeChatWaitingOnYouContext>
               </MobileWorkerApprovalReceiptsContext>

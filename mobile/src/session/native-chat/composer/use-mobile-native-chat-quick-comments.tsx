@@ -1,3 +1,4 @@
+import { useMobileCommentNavigation } from '../../../quick-comments/use-mobile-comment-navigation'
 import { useState } from 'react'
 import { isSlashCommandDraft } from '../../../../../src/shared/native-chat/input/commands/native-chat-slash-commands'
 import { quickCommentsEnabled } from '../../../../../src/shared/quick-comments-mobile'
@@ -45,6 +46,7 @@ export function useMobileNativeChatQuickComments(
   const scope =
     quickCommentsEnabled && !member ? mobileChatQuickCommentScope(draftKey, sessionId) : null
   const comments = useQuickComments(scope)
+  const { marks, navigation, onJump, missing } = useMobileCommentNavigation(comments, sessionId)
   const [editing, setEditing] = useState(false)
   const hasComments = comments.length > 0 && !questionAnswer.control.answering
   const mic = onMicPress
@@ -71,12 +73,15 @@ export function useMobileNativeChatQuickComments(
   }
 
   return {
+    marks,
+    navigation,
     tray:
       scope === null ? null : (
         <MobileQuickComments
           key={scope}
           scope={scope}
           quoteRequest={null}
+          {...{ onJump, missing }}
           onEditingChange={setEditing}
           waiting={offlineQueue.composerLock.offline || offlineQueue.sends.length > 0}
           mic={mic}
@@ -90,6 +95,7 @@ export function useMobileNativeChatQuickComments(
           ? {
               scope,
               quote: commentQuote?.quote,
+              location: commentQuote?.location,
               pin: onCommentSelection,
               close: dismissComment,
               mic

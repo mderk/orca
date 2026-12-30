@@ -1,3 +1,4 @@
+import type { QuickComment } from '../../../../../../src/shared/quick-comments'
 import { useEffect, useEffectEvent, useRef } from 'react'
 import type { NativeChatMessage } from '../../../../../../src/shared/native-chat/native-chat-types'
 import type { MobileSessionItemNavigation } from '../../../mobile-session-item-target'
@@ -8,12 +9,13 @@ import type { MobileNativeChatTailFollow } from './use-mobile-native-chat-tail-f
 export type MobileNativeChatItemJump = {
   rowKey: string
   beforeScroll: () => void
-  complete: () => void
+  passage?: QuickComment
+  complete: (outcome?: 'landed' | 'missing') => void
 }
 
 // A link searches a bounded history window; only a real row scroll changes follow intent.
 export function useMobileNativeChatItemNavigation(args: {
-  navigation?: MobileSessionItemNavigation | null
+  navigation?: (MobileSessionItemNavigation & { passage?: QuickComment }) | null
   rows: readonly NativeChatMessage[]
   rowKeys: MobileNativeChatRowKeys
   ready: boolean
@@ -65,7 +67,8 @@ export function useMobileNativeChatItemNavigation(args: {
     ? {
         rowKey: rowKeys.keyOf(row),
         beforeScroll: tail.beginUserScroll,
-        complete: () => navigation.complete('landed')
+        passage: navigation.passage,
+        complete: (outcome = 'landed') => navigation.complete(outcome)
       }
     : undefined
 }

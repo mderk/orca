@@ -258,8 +258,8 @@ export function MobileNativeChatOverlayContent({
     })
   const quoteSequence = useRef(0)
   const openComment = useCallback(
-    (quote: string) => {
-      setCommentQuote({ quote, token: ++quoteSequence.current })
+    (quote: string, location?: MobileQuickCommentQuote['location']) => {
+      setCommentQuote({ quote, location, token: ++quoteSequence.current })
     },
     [setCommentQuote]
   )
