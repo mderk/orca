@@ -35,6 +35,7 @@ type MobileNativeChatSendArgs = {
   // Share this deadline across all heal/paste/text or selector writes in one user action.
   deadline?: number
   requireWriteSettlement?: true
+  requireCodexComposer?: boolean
   /** An empty text's Enter submits what earlier writes left in the prompt. */
   submitsPrompt?: true
   /** A startup-dialog card's choice: the host refuses it unless its screen still reads as this card. */
@@ -144,6 +145,7 @@ export async function sendMobileNativeChatMessageWithOutcome(
         text: args.text,
         enter: args.enter ?? true,
         ...(args.requireWriteSettlement ? { requireWriteSettlement: true as const } : {}),
+        ...(args.requireCodexComposer ? { requireCodexComposer: true as const } : {}),
         ...(args.submitsPrompt ? { submitsPrompt: true as const } : {}),
         ...(args.requireStartupDialog !== undefined
           ? { requireStartupDialog: args.requireStartupDialog }
@@ -209,6 +211,7 @@ export async function clearMobileNativeChatInput(args: {
   client: RpcClient
   terminal: string
   clearInput: string | null
+  requireCodexComposer?: boolean
   mobileClient?: MobileTerminalClient
   deadline?: number
 }): Promise<boolean> {
@@ -224,6 +227,7 @@ export async function clearMobileNativeChatInput(args: {
         terminal: args.terminal,
         text: args.clearInput,
         enter: false,
+        ...(args.requireCodexComposer ? { requireCodexComposer: true as const } : {}),
         ...(args.mobileClient ? { client: args.mobileClient } : {})
       },
       { timeoutMs, budgetSpansConnect: true }

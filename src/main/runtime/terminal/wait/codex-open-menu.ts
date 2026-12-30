@@ -1,4 +1,5 @@
 import type { RuledScreen } from './screen-input-veto'
+import { isStockPlaceholder } from '#shared/terminal/input/terminal-composer-stock-placeholder'
 
 // The key row of a Codex menu, question, text entry or pager. `? / esc close` is shortcut help, under a live composer.
 const CODEX_MENU_KEY_ROW_RE =
@@ -10,6 +11,39 @@ const CODEX_LIVE_COMPOSER_KEY_ROW_RE =
 
 // The full-screen transcript has the same browsing row but no composer.
 const CODEX_TRANSCRIPT_HEADER = '/ T R A N S C R I P T'
+
+/** A menu can ignore the paste but accept its trailing Enter. Check the live grid for both writes. */
+export function showsCodexChatComposer(
+  lines: readonly string[],
+  cursorInComposer: boolean
+): boolean {
+  const prompt = lines.findLastIndex((line) => /^\s*›/.test(line))
+  if (prompt === -1 || !lines[prompt].startsWith('›')) {
+    return false
+  }
+  const bottom = lines
+    .slice(prompt + 1)
+    .map((line) => line.trim())
+    .join(' ')
+  if (bottom.includes('│') || CODEX_MENU_KEY_ROW_RE.test(bottom)) {
+    return false
+  }
+  if (cursorInComposer) {
+    return true
+  }
+  // A reattached provider frame may have no cursor attributes.
+  const body = lines[prompt].slice(1).trim()
+  if (/^\d+[.)](?:\s|$)/.test(body) || body.includes('│') || CODEX_MENU_KEY_ROW_RE.test(body)) {
+    return false
+  }
+  return (
+    isStockPlaceholder(body, []) ||
+    (body.length > 0 &&
+      lines
+        .slice(prompt + 1)
+        .some((line) => /^\s*(?:gpt-\S+|o\d\S*)(?:\s+[\w-]+){0,2}\s+[·•]\s+\S/i.test(line)))
+  )
+}
 
 /** Whether Codex shows a menu, question or pager in place of its composer; false when the screen does not say. */
 export function showsOpenCodexMenu(screen: RuledScreen | null): boolean {

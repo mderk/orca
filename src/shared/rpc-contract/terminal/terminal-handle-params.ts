@@ -194,6 +194,8 @@ export const TerminalSend = lazyZodSchema(() =>
       })
       .optional(),
     requireAgentStatus: z.enum(['sendable']).optional(),
+    // A mobile chat write must still target the Codex composer when its delayed Enter goes out.
+    requireCodexComposer: z.literal(true).optional(),
     // This bare Enter submits images already in the prompt, not a dialog's answer. Older hosts strip it.
     submitsPrompt: z.literal(true).optional(),
     // A startup-dialog card's choice: refused unless the screen still reads as this card. Older hosts strip it.

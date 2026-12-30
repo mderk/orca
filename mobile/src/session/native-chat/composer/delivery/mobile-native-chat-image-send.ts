@@ -75,6 +75,7 @@ export async function pasteMobileNativeChatImagePaths({
         terminal,
         text,
         enter: false,
+        ...(agent === 'codex' ? { requireCodexComposer: true as const } : {}),
         ...clientField
       },
       // Reconnect wait spends the same budget; do not restart its clock after connecting.

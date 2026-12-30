@@ -166,6 +166,7 @@ export function useMobileNativeChatMessageSend(args: {
       }
       const seededLaunchDraft = readSeededLaunchDraftSeed()
       const classification = classifyMobileNativeChatSend(agent, text, skillOrigin)
+      const requireCodexComposer = agent === 'codex' && classification === 'chat'
       const {
         origin: outgoingOrigin,
         text: outgoingText,
@@ -195,6 +196,7 @@ export function useMobileNativeChatMessageSend(args: {
           client,
           terminal: handle,
           clearInput,
+          requireCodexComposer,
           deadline,
           ...(deviceTokenRef.current
             ? { mobileClient: { id: deviceTokenRef.current, type: 'mobile' } }
@@ -229,11 +231,10 @@ export function useMobileNativeChatMessageSend(args: {
             client,
             terminal: handle,
             // Codex can read a delayed Enter in the same burst as a short prompt and keep it as a newline.
+            requireCodexComposer,
+            ...(requireCodexComposer ? { requireWriteSettlement: true as const } : {}),
             text:
-              agent === 'codex' &&
-              classification === 'chat' &&
-              outgoingText &&
-              !isSlashCommandDraft(text)
+              requireCodexComposer && outgoingText && !isSlashCommandDraft(text)
                 ? wrapTerminalBracketedPasteText(outgoingText)
                 : buildNativeChatPasteBytes(outgoingText),
             ...(images?.length && !outgoingText ? { submitsPrompt: true as const } : {}),
