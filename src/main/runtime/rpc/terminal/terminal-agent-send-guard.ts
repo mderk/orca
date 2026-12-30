@@ -14,7 +14,7 @@ export async function assertCodexChatComposer(
     agents.getPaneTerminalAgent(ptyId) !== 'codex' ||
     records.ptysById.get(ptyId)?.lastAgentStatus === 'permission' ||
     input.terminalInputHolds.readForDelivery(ptyId, 'codex') !== null ||
-    !showsCodexChatComposer(screen.lines, screens.readCaughtUpComposerTypedText(ptyId) !== null)
+    !showsCodexChatComposer(screen, screens.readCaughtUpComposerTypedText(ptyId) !== null)
   ) {
     throw new Error('terminal_guard_not_writable')
   }

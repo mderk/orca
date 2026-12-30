@@ -1,3 +1,5 @@
+import { projectedPromptRow } from '../../../daemon/emulation/terminal-screen-projection'
+import type { TrustedTerminalScreen } from '../output/trusted-terminal-screens'
 import type { RuledScreen } from './screen-input-veto'
 import { isStockPlaceholder } from '#shared/terminal/input/terminal-composer-stock-placeholder'
 
@@ -14,7 +16,7 @@ const CODEX_TRANSCRIPT_HEADER = '/ T R A N S C R I P T'
 
 /** A menu can ignore the paste but accept its trailing Enter. Check the live grid for both writes. */
 export function showsCodexChatComposer(
-  lines: readonly string[],
+  { lines, draft }: TrustedTerminalScreen,
   cursorInComposer: boolean
 ): boolean {
   const prompt = lines.findLastIndex((line) => /^\s*\u203a/.test(line))
@@ -30,6 +32,10 @@ export function showsCodexChatComposer(
   }
   if (cursorInComposer) {
     return true
+  }
+  // A reattached PTY projects the cursor's draft separately, leaving only its prompt glyph.
+  if (lines[prompt] === '›') {
+    return Boolean(draft) && projectedPromptRow(lines) === prompt
   }
   // A reattached provider frame may have no cursor attributes.
   const body = lines[prompt].slice(1).trim()
