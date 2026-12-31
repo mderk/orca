@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Platform } from 'react-native'
-import type { QuickComment } from '../../../src/shared/quick-comments'
+import type { QuickComment } from '#shared/quick-comments'
 import type {
   MobileSessionItemOutcome,
   MobileSessionItemTarget

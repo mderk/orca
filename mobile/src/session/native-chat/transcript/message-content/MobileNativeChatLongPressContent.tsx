@@ -1,6 +1,6 @@
 import type { ComponentProps, ReactNode } from 'react'
 import { Pressable, View } from 'react-native'
-import { NATIVE_CHAT_QUOTE_SOURCE_DATASET } from '../../../../../../src/shared/native-chat/input/quotes/native-chat-quote-selection'
+import { NATIVE_CHAT_QUOTE_SOURCE_DATASET } from '#shared/native-chat/input/quotes/native-chat-quote-selection'
 import { MobileCommentMarks } from '../../../../quick-comments/MobileCommentMarks'
 
 // A Pressable must not intercept the WebView's text selection gesture.

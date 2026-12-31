@@ -1,21 +1,15 @@
-import { quickCommentsEnabled } from '../../../src/shared/quick-comments-mobile'
+import { quickCommentsEnabled } from '#shared/quick-comments-mobile'
 import type { MobileSessionGroups } from './mobile-session-groups'
-import { useContext, useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useContext, useLayoutEffect, useRef, type ReactNode } from 'react'
 import {
-  Platform,
   View,
   useWindowDimensions,
   type HostInstance,
   type StyleProp,
   type ViewStyle
 } from 'react-native'
-import Animated, {
-  Easing,
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming
-} from 'react-native-reanimated'
 import { composerInputStylesSheet } from '../components/composer-input/composer-input-styles'
+import { DIM_FADE } from '../components/motion/dim-fade'
 import { TextField } from '../components/composer-input/TextField'
 import { MobileTerminalQuickComments } from '../terminal/session/input-controls/MobileTerminalQuickComments'
 import { MobileTerminalLiveInputStatus } from '../terminal/session/input-controls/MobileTerminalLiveInputStatus'
@@ -42,7 +36,9 @@ import {
 } from '../terminal/session/accessory-keys/use-session-terminal-key-rail'
 import { terminalDockStylesSheet } from '../terminal/session/accessory-keys/terminal-dock-styles'
 import { useThemedStyles } from '../theme/themed-styles'
-import { SHEET_CURVE } from '../components/motion/sheet-motion-values'
+import { MotionView } from '../components/motion/css-transition'
+import { useKeyboardFollow } from '../components/motion/keyboard-follow'
+import { MobileSessionColumnContext } from './mobile-session-column'
 import { useMobileTranslation } from '../i18n/use-mobile-translation'
 import { useMobileSessionKeyboardLift } from '../terminal/session/input-controls/use-mobile-session-keyboard-lift'
 import { useLiveInputCaptureText } from '../terminal/session/input-controls/live-input-capture'
@@ -54,9 +50,6 @@ import {
   usePhoneDockExpansion,
   type PhoneDockExpansionController
 } from '../terminal/session/accessory-keys/use-phone-dock-expansion'
-
-// Native iOS reports the lift as the keyboard starts its 250 ms move; Android and the page (even on an iPhone) report it once it has landed.
-const IOS_KEYBOARD_MOTION_MS = 250
 
 export type MobileSessionCommandDockController = Pick<
   MobileSessionGroups,
@@ -88,20 +81,15 @@ export function MobileSessionCommandDock({
   onOverlapChange?: (overlap: number) => void
 }) {
   const inputStyles = useThemedStyles(composerInputStylesSheet)
+  const offStyle = [inputStyles.disabled, DIM_FADE]
   const dockStyles = useThemedStyles(terminalDockStylesSheet)
   const rail = useSessionTerminalKeyRail(controller)
   const live = useContext(MobileDictationLiveContext)
-  const keyboardLift = useMobileSessionKeyboardLift(controller.presentation.dockBottomInset)
-  // Ride the keyboard's curve instead of jumping to where it will stop.
-  const lift = useSharedValue(keyboardLift)
-  useEffect(() => {
-    lift.value = withTiming(keyboardLift, {
-      duration: Platform.OS === 'ios' ? IOS_KEYBOARD_MOTION_MS : 0,
-      easing: Easing.bezier(...SHEET_CURVE)
-    })
-  }, [keyboardLift, lift])
-  // The page build has no worklet plugin, so the style names what it reads.
-  const liftStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -lift.value }] }), [lift])
+  const keyboardLift = useMobileSessionKeyboardLift(
+    controller.presentation.dockBottomInset,
+    useContext(MobileSessionColumnContext)
+  )
+  const follow = useKeyboardFollow(keyboardLift)
   // The field's ✕, which the held mic may be released over.
   const dictationCancelRef = useRef<HostInstance>(null)
   // The mic and attach buttons keep the field focused, like the key row: a closing keyboard ends a held mic.
@@ -169,7 +157,7 @@ export function MobileSessionCommandDock({
       dictationEnabled={dictationEnabled}
       buttonStyle={buttonStyle}
       dictationCancelRef={dictationCancelRef}
-      disabledButtonStyle={inputStyles.disabled}
+      disabledButtonStyle={offStyle}
       onDictationToggle={handleDictationToggle}
       onDictationPressIn={handleDictationPressIn}
       onDictationPressOut={handleDictationPressOut}
@@ -184,14 +172,12 @@ export function MobileSessionCommandDock({
     />
   )
   return (
-    <Animated.View
-      // The open keys sit in the dock but take no room from the terminal above it, so opening them
-      // never resizes the terminal; they cover its bottom rows, which lift into view like the keyboard.
+    <MotionView
       style={[
         dockStyles.dock,
-        { paddingBottom: insets.bottom, marginTop: -overlap },
+        { paddingBottom: insets.bottom },
         phoneDock && { paddingLeft: insets.left, paddingRight: insets.right },
-        liftStyle
+        follow
       ]}
     >
       <TerminalQuickCommentsDock controller={controller} />
@@ -222,7 +208,7 @@ export function MobileSessionCommandDock({
                         canSend={canSend}
                         keyboardUp={keyboardLift > 0}
                         buttonStyle={inputStyles.ghostButton}
-                        disabledButtonStyle={inputStyles.disabled}
+                        disabledButtonStyle={offStyle}
                         onShowKeyboard={controller.liveInput.focusLiveInput}
                         onDismissKeyboard={controller.terminalSend.dismissSoftwareKeyboard}
                       />
@@ -250,7 +236,7 @@ export function MobileSessionCommandDock({
             keyboardUp={keyboardLift > 0}
             dictating={dictating}
             buttonStyle={inputStyles.controlButton}
-            disabledButtonStyle={inputStyles.disabled}
+            disabledButtonStyle={offStyle}
             onAttachImage={() => void attachImage('library')}
             onAttachFile={() => void attachImage('files')}
             onDismissKeyboard={controller.terminalSend.dismissSoftwareKeyboard}
@@ -259,7 +245,7 @@ export function MobileSessionCommandDock({
           {mic(inputStyles.controlButton)}
         </View>
       )}
-    </Animated.View>
+    </MotionView>
   )
 }
 
@@ -272,7 +258,7 @@ function TerminalQuickCommentsDock({
   >
 }) {
   const { terminalCommentScope, quoteRequest, dismissQuoteRequest } = controller.accessorySelection
-  const { canSendQuickCommentPrompt, sendQuickCommentPrompt, openAfterKeyboardDismiss } =
+  const { canSendQuickCommentPrompt, sendQuickCommentPrompt, dismissSoftwareKeyboard } =
     controller.terminalSend
   if (!quickCommentsEnabled || !terminalCommentScope) {
     return null
@@ -300,13 +286,13 @@ function TerminalQuickCommentsDock({
           : undefined
       }
       canSend={canSendQuickCommentPrompt}
-      openAfterKeyboardDismiss={openAfterKeyboardDismiss}
+      onDismissKeyboard={dismissSoftwareKeyboard}
       sendPrompt={sendQuickCommentPrompt}
     />
   )
 }
 
-export type LiveInputFieldController = Pick<
+type LiveInputFieldController = Pick<
   MobileSessionGroups,
   'liveInputDraft' | 'liveInput' | 'terminalSend' | 'dockKeys'
 >

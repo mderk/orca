@@ -13,21 +13,21 @@ index adee366b..8a7d658b 100644
 diff --git a/src/main/plugins/storage/plugin-secrets-store.ts b/src/main/plugins/storage/plugin-secrets-store.ts
 --- a/src/main/plugins/storage/plugin-secrets-store.ts
 +++ b/src/main/plugins/storage/plugin-secrets-store.ts
-@@ -47,5 +47,13 @@
-   constructor(pluginsDataDir: string, qualifiedKey: string) {
+@@ -53,5 +53,13 @@
+     private readonly scope: { assertActive(): void }
+   ) {
+-    this.filePath = join(pluginDataDir(pluginsDataDir, qualifiedKey), 'secrets.json.enc')
 +    const separateVoiceKey =
 +      typeof ORCA_LOCAL_VOICE_STORAGE !== 'undefined' &&
 +      ORCA_LOCAL_VOICE_STORAGE &&
 +      process.platform === 'darwin' &&
 +      qualifiedKey === 'mderk.codex-dictation'
++    this.filePath = join(
++      pluginDataDir(pluginsDataDir, qualifiedKey),
++      separateVoiceKey ? 'secrets.local-build.json.enc' : 'secrets.json.enc'
++    )
      this.file = new PluginStoreFile(
--      join(pluginDataDir(pluginsDataDir, qualifiedKey), 'secrets.json.enc'),
-+      join(
-+        pluginDataDir(pluginsDataDir, qualifiedKey),
-+        separateVoiceKey ? 'secrets.local-build.json.enc' : 'secrets.json.enc'
-+      ),
-       () => ({ version: 1, format: 'electron-safe-storage-v1', ciphertexts: {} }),
-       isPersistedSecretsFile,
+       this.filePath,
 diff --git a/src/main/speech/openai-compatible-speech-provider-store.ts b/src/main/speech/openai-compatible-speech-provider-store.ts
 index fe07476b..0f49471b 100644
 --- a/src/main/speech/openai-compatible-speech-provider-store.ts

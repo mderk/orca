@@ -17,7 +17,7 @@ import {
   Trash2,
   X
 } from 'lucide-react-native'
-import { quickComments, type QuickComment } from '../../../src/shared/quick-comments'
+import { quickComments, type QuickComment } from '#shared/quick-comments'
 import { BottomDrawer } from '../components/bottom-drawer/BottomDrawer'
 import {
   composerInputStylesSheet,

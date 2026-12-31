@@ -2,11 +2,11 @@ import * as z from 'zod'
 import {
   AGENT_PROMPT_POST_PASTE_SUBMIT_DELAY_MS,
   getTerminalPasteIngestMs
-} from '../../../../../src/shared/agent-launch/startup/agent-prompt-injection'
-import { wrapTerminalBracketedPasteText } from '../../../../../src/shared/terminal/input/terminal-bracketed-paste-text'
-import { stripTerminalControl } from '../../../../../src/shared/terminal/protocol/escape/terminal-control-stripping'
-import { getTerminalInputByteLength } from '../../../../../src/shared/terminal/input/terminal-input'
-import { readTerminalSendAcknowledgment } from '../../../../../src/shared/terminal/pty/lifecycle/terminal-send-acknowledgment'
+} from '#shared/agent-launch/startup/agent-prompt-injection'
+import { wrapTerminalBracketedPasteText } from '#shared/terminal/input/terminal-bracketed-paste-text'
+import { stripTerminalControl } from '#shared/terminal/protocol/escape/terminal-control-stripping'
+import { getTerminalInputByteLength } from '#shared/terminal/input/terminal-input'
+import { readTerminalSendAcknowledgment } from '#shared/terminal/pty/lifecycle/terminal-send-acknowledgment'
 import { bindDeferredRpcOperation, defineRpcOperation } from '../../../transport/rpc/rpc-operation'
 import { rpcResultVariant } from '../../../transport/rpc/rpc-operation-result-reader'
 import type { RpcClient } from '../../../transport/rpc/rpc-client-contract'

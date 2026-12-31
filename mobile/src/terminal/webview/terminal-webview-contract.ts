@@ -1,7 +1,7 @@
 import type { TerminalFontStyle } from '../preferences/terminal-font-style'
-import type { ParsedFileLinkLocation } from '../../../../src/shared/file-links/file-link-location'
-import type { RuntimeMobileTerminalTheme } from '../../../../src/shared/remote-runtime/session-graph/runtime-mobile-session-tab-contracts'
-import type { TerminalOscLinkRange } from '../../../../src/shared/terminal/links/terminal-osc-link-ranges'
+import type { ParsedFileLinkLocation } from '#shared/file-links/file-link-location'
+import type { RuntimeMobileTerminalTheme } from '#shared/remote-runtime/session-graph/runtime-mobile-session-tab-contracts'
+import type { TerminalOscLinkRange } from '#shared/terminal/links/terminal-osc-link-ranges'
 import type { StyleProp, ViewStyle } from 'react-native'
 import type { TerminalFileTapFallback } from '../document/surface-input/surface-tap'
 import type { TerminalCellBox } from '../viewport/terminal-cell-box'
@@ -121,7 +121,12 @@ export type TerminalInit = {
   // The host snapshot's proven Kitty keyboard flags, unvalidated.
   kittyFlags?: unknown
   frame: TerminalFrame | null
+  // Only an in-process document calls it: once this screen is the one drawn, and never when a newer init took its place.
+  onShown?: () => void
 }
+
+/** One screen of a terminal, as text a terminal of that size draws again. */
+export type TerminalScreenRows = { cols: number; rows: number; data: string }
 
 export type TerminalWebViewHandle = {
   // iOS can preserve the view but lose document state; await liveness before foreground replay.
@@ -129,6 +134,8 @@ export type TerminalWebViewHandle = {
   write: (data: string) => void
   // Only an in-process document has it: `onParsed` runs once xterm has parsed `data`, or once the write is discarded.
   writeWithParseAck?: (data: string, onParsed: () => void) => void
+  // Only an in-process document has it: what the terminal shows now, or null with nothing drawn.
+  screenRows?: () => TerminalScreenRows | null
   init: (init: TerminalInit) => void
   resize: (cols: number, rows: number, frame: TerminalFrame | null) => void
   // Rewrap local scrollback after PTY width changes; alternate screens use full repaints instead.

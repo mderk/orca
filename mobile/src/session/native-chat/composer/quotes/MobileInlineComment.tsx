@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { View } from 'react-native'
-import { quickComments } from '../../../../../../src/shared/quick-comments'
+import { quickComments } from '#shared/quick-comments'
 import { QuickCommentEditor } from '../../../../quick-comments/MobileQuickComments'
 import { useBackClaim } from '../../../../navigation/use-back-claim'
 import { useThemedStyles } from '../../../../theme/themed-styles'

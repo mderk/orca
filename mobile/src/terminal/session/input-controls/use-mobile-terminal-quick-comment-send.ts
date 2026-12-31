@@ -1,6 +1,6 @@
 import type { MobileSessionGroups } from '../../../session/mobile-session-groups'
 import { useOptionalRouteCapability } from '../../../worktree/execution-hosts/use-route-capability'
-import { TERMINAL_SEND_APPROVAL_GUARD_RUNTIME_CAPABILITY } from '../../../../../src/shared/terminal/runtime-policy/terminal-runtime-capabilities'
+import { TERMINAL_SEND_APPROVAL_GUARD_RUNTIME_CAPABILITY } from '#shared/terminal/runtime-policy/terminal-runtime-capabilities'
 import { sendTerminalQuickCommentPrompt } from './terminal-agent-quick-comment-send'
 import {
   buildTerminalSendParams,

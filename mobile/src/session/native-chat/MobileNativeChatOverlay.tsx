@@ -1,7 +1,7 @@
 import { MobileNativeChatLiveSheetProvider } from './input/live-rail/mobile-native-chat-live-sheet-context'
 import { MobileNativeChatLaunchedTasksProvider } from './transcript/tool-results/mobile-native-chat-launched-tasks'
 import type { ChatAccountSignIn } from '../../accounts/sign-in/use-chat-account-sign-in'
-import { slackPeopleOf } from '../../../../src/shared/connectors/slack-mention-tokens'
+import { chatPeopleSeed, slackPeopleOf } from '#shared/connectors/slack-mention-tokens'
 import { MobileQueuedMessageComposerContext } from './input/queued-messages/mobile-queued-message-composer-context'
 import { MobileMarkdownSlackPeopleContext } from '../../components/markdown/parsing/mobile-markdown-mentions'
 import { useCallback, useContext, useLayoutEffect, useMemo, useRef } from 'react'
@@ -28,8 +28,8 @@ import {
 } from './transcript/tool-results/mobile-native-chat-reply-reveals'
 import { MobileNativeChatRowOverlaysHost } from './transcript/message-actions/MobileNativeChatRowOverlaysHost'
 import type { MobileLinkOpenMode } from '../../storage/preferences'
-import { nativeChatAskRequiresTerminal } from '../../../../src/shared/native-chat/native-chat-agent-support'
-import { tuiAgentDisplayName } from '../../../../src/shared/agent-launch/catalog/tui-agent-display-names'
+import { nativeChatAskRequiresTerminal } from '#shared/native-chat/native-chat-agent-support'
+import { tuiAgentDisplayName } from '#shared/agent-launch/catalog/tui-agent-display-names'
 import { MobileNativeChatNoticeContext } from './transcript/notices/mobile-native-chat-notice-context'
 import { useMobileChatCliUpdate } from './transcript/notices/use-mobile-chat-cli-update'
 import { useMobileChatAccountSheets } from './transcript/notices/MobileChatProviderAccountSheet'
@@ -38,8 +38,8 @@ import type { MobileNativeChatHostOutage } from './status/mobile-native-chat-hos
 import { MobileMarkdownLinksContext } from '../../components/markdown/links/mobile-markdown-links-context'
 import type { ConnectionState } from '../../transport/connection/connection-state'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
-import { quickCommentsEnabled } from '../../../../src/shared/quick-comments-mobile'
-import { isBotGroupMemberSession } from '../../../../src/shared/bots/groups/bot-group'
+import { quickCommentsEnabled } from '#shared/quick-comments-mobile'
+import { isBotGroupMemberSession } from '#shared/bots/groups/bot-group'
 import type { MobileQuickCommentQuote } from '../../quick-comments/MobileQuickComments'
 import { useMobileNativeChatConversationState } from './conversation/use-mobile-native-chat-conversation-state'
 
@@ -129,7 +129,8 @@ export function MobileNativeChatOverlayContent({
     session.messages,
     controller.nativeChatItemSource
   )
-  const slackPeople = useMemo(() => slackPeopleOf(session.messages), [session.messages])
+  const seed = useMemo(() => chatPeopleSeed(session.askers), [session.askers])
+  const slackPeople = useMemo(() => slackPeopleOf(session.messages, seed), [session.messages, seed])
   const folded = useMobileNativeChatProjection(
     fullContent.messages,
     agent,
@@ -212,6 +213,13 @@ export function MobileNativeChatOverlayContent({
   const host = { hostId, client: imageSource?.client ?? null, connState }
   const accounts = useMobileChatAccountSheets(agent, host, usageLimit, onOpenAccounts, onToast)
   const cliUpdate = useMobileChatCliUpdate({ client: imageSource?.client ?? null, connState })
+  const backgroundWork = controller.nativeChatBackgroundTasks?.view.holdsWork === true
+  const { client = null, worktreeId } = imageSource ?? {}
+  const connected = connState === 'connected'
+  const modelCli = useMemo(
+    () => (hostId && worktreeId ? { client, hostId, worktreeId, connected } : null),
+    [client, hostId, worktreeId, connected]
+  )
   const noticeView = useMemo(
     () => ({
       hostName,
@@ -224,6 +232,8 @@ export function MobileNativeChatOverlayContent({
       ...(onToast ? { toast: onToast } : {}),
       ...(accountSignIn ? { accountSignIn } : {}),
       ...(cliUpdate ? { cliUpdate } : {}),
+      backgroundWork,
+      modelCli,
       ...(continuation
         ? {
             continuation: {
@@ -248,7 +258,9 @@ export function MobileNativeChatOverlayContent({
       accounts.links,
       onToast,
       accountSignIn,
-      cliUpdate
+      cliUpdate,
+      backgroundWork,
+      modelCli
     ]
   )
   const continueFailed = sendErrorMessage === null && continuation?.failed === true
@@ -294,6 +306,7 @@ export function MobileNativeChatOverlayContent({
                       status={session.status}
                       error={session.error}
                       readFailedFinally={session.readFailedFinally === true}
+                      onRetryRead={session.retryRead}
                       clearing={session.clearing === true}
                       agent={controller.nativeChatAgent}
                       sessionLive={controller.nativeChatSessionLive}
@@ -353,6 +366,7 @@ export function MobileNativeChatOverlayContent({
                       getSendCompletionGeneration={getSendCompletionGeneration}
                       getComposerEditGeneration={controller.getChatComposerEditGeneration}
                       pending={controller.chatPending}
+                      onWithdrawPending={controller.withdrawChatSend}
                       imagePreviewsByMessageId={controller.chatImagePreviewsByMessageId}
                       composerScopeKey={controller.chatComposerScopeKey}
                       draftKey={controller.chatDraftKey}

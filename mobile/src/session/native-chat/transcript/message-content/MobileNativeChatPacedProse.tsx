@@ -1,10 +1,7 @@
 import { useMemo, type ReactNode } from 'react'
 import { MobileNativeChatLongPressContent } from './MobileNativeChatLongPressContent'
-import { nativeChatProseToMarkdown } from '../../../../../../src/shared/native-chat/transcript/row-content/native-chat-prose'
-import {
-  isTextBlock,
-  type NativeChatBlock
-} from '../../../../../../src/shared/native-chat/native-chat-types'
+import { nativeChatProseToMarkdown } from '#shared/native-chat/transcript/row-content/native-chat-prose'
+import { isTextBlock, type NativeChatBlock } from '#shared/native-chat/native-chat-types'
 import {
   useMobileNativeChatPacedText,
   type MobileNativeChatPacedText

@@ -1,7 +1,10 @@
 import type { MobileSelectedPassage } from './use-mobile-native-chat-selection-quote'
 import { useSyncExternalStore, useState, useEffect, type RefObject } from 'react'
-import { readNativeChatQuotableSelection } from '../../../../../../src/shared/native-chat/input/quotes/native-chat-quote-selection'
-import { clampRangeTo } from '../../../../../../src/shared/native-chat/input/quotes/selection-edge-walker'
+import {
+  nativeChatRangeText,
+  readNativeChatQuotableSelection
+} from '#shared/native-chat/input/quotes/native-chat-quote-selection'
+import { clampRangeTo } from '#shared/native-chat/input/quotes/selection-edge-walker'
 
 // Read only when the selection changes, not per render: the text depends on layout, and the tab's
 // own mount can squeeze the transcript to zero height, which blanks it and unmounts the tab again.
@@ -68,6 +71,22 @@ export function useMobileNativeChatSelectionQuote(): string | null {
   return useSyncExternalStore(subscribe, () => quote?.text ?? null)
 }
 
+/** Whether anything inside `body` is selected: only that, since a dragged handle fires this constantly. */
+export function useMobileNativeChatHasSelectionIn(body: RefObject<unknown>): boolean {
+  return useSyncExternalStore(subscribeToSelection, () => selectedRangeIn(body.current) !== null)
+}
+
+/** What is selected inside `body`, as a quote of a drawn reply reads. */
+export function readMobileNativeChatSelectionIn(body: unknown): string {
+  const range = selectedRangeIn(body)
+  return range && body instanceof Element ? nativeChatRangeText(range, body) : ''
+}
+
+function subscribeToSelection(onChange: () => void): () => void {
+  document.addEventListener('selectionchange', onChange)
+  return () => document.removeEventListener('selectionchange', onChange)
+}
+
 /** What is selected inside `body`'s plain text. It reads only that text: a dragged handle fires this
  *  constantly, and the quotable reader above scans the whole page. */
 export function useMobileNativeChatSelectedTextIn(body: RefObject<unknown>) {
@@ -80,13 +99,18 @@ export function useMobileNativeChatSelectedTextIn(body: RefObject<unknown>) {
   return picked
 }
 
-function selectedTextIn(body: unknown) {
+function selectedRangeIn(body: unknown): Range | null {
   const selection = document.getSelection()
   if (!(body instanceof Element) || !selection || selection.rangeCount === 0) {
     return null
   }
   const range = selection.getRangeAt(0)
-  if (!range.intersectsNode(body)) {
+  return !range.collapsed && range.intersectsNode(body) ? range : null
+}
+
+function selectedTextIn(body: unknown) {
+  const range = selectedRangeIn(body)
+  if (!range || !(body instanceof Element)) {
     return null
   }
   const bounded = clampRangeTo(range, body)

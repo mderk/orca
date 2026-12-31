@@ -1,5 +1,5 @@
 import type { OrcaRuntimeService } from '../../orca-runtime'
-import { errorMessage } from '../../../../shared/errors/error-message'
+import { errorMessage } from '#shared/errors/error-message'
 import { showsCodexChatComposer } from '../../terminal/wait/codex-open-menu'
 
 export async function assertCodexChatComposer(

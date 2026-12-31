@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { Pressable, Text, View } from 'react-native'
-import { quickComments } from '../../../../../src/shared/quick-comments'
+import { quickComments } from '#shared/quick-comments'
 import { BottomDrawer } from '../../../components/bottom-drawer/BottomDrawer'
 import { TextField } from '../../../components/composer-input/TextField'
 import { groupFieldStylesSheet } from '../../../components/composer-input/composer-input-styles'
@@ -19,7 +19,7 @@ export function MobileTerminalQuickComments({
   onDismissQuote,
   mic,
   canSend,
-  openAfterKeyboardDismiss,
+  onDismissKeyboard,
   sendPrompt
 }: {
   scope: string
@@ -27,7 +27,7 @@ export function MobileTerminalQuickComments({
   onDismissQuote: () => void
   mic: MobileNativeChatMicProps | undefined
   canSend: boolean
-  openAfterKeyboardDismiss: (open: () => void) => void
+  onDismissKeyboard: () => void
   sendPrompt: (text: string) => Promise<QuickCommentPromptResult>
 }) {
   const comments = useQuickComments(scope)
@@ -98,12 +98,11 @@ export function MobileTerminalQuickComments({
           accessibilityRole="button"
           accessibilityState={{ disabled: blocked }}
           disabled={blocked}
-          onPress={() =>
-            openAfterKeyboardDismiss(() => {
-              setResult(null)
-              setVisible(true)
-            })
-          }
+          onPress={() => {
+            onDismissKeyboard()
+            setResult(null)
+            setVisible(true)
+          }}
           style={({ pressed }) => [
             styles.trigger,
             blocked && styles.disabled,

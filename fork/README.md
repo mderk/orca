@@ -25,7 +25,7 @@ From the repository root run `zsh fork/mac/stage.zsh integration`. The stage com
 
 The local channel checks the prepared offer on launch and every minute when automatic checks are enabled. The regular check for updates reads it immediately. Only an explicit install request initiates a restart. No code is fetched by the installed updater. The first update from a build without this channel needs the local installer once. A changed daemon protocol, signing identity, architecture or application ID blocks installation.
 
-The running build supplies the installer. Builds containing the cleanup step remove their own previous bundle after checking the new process, the profile, both daemon PIDs and every original terminal's PTY and incarnation ID. An incomplete list or a missing session leaves the previous bundle in the cache. The installer does not back up or migrate the profile.
+The running build supplies the installer. It selects the daemon PID file for the installed protocol (75 or 77). The 1.4.328 to 1.4.329 transition changes the daemon protocol and needs a separately reviewed upgrade. The normal channel rejects that transition. Builds containing the cleanup step remove their own previous bundle after checking the new process, the profile, both daemon PIDs and every original terminal's PTY and incarnation ID. An incomplete list or a missing session leaves the previous bundle in the cache. The installer does not back up or migrate the profile.
 
 ## Linux user service
 

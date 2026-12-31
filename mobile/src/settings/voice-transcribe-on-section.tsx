@@ -6,6 +6,7 @@ import { useMobileTranslation, useMobileUiLocale } from '../i18n/use-mobile-tran
 import type { DictationEnginePreference } from '../mobile-web-shell/bridge/native-capabilities/bridge-speech-verbs'
 import { hostOs, type HostOs } from '../platform/host-os'
 import { onDeviceSpeechLocale } from '../platform/speech/on-device-speech-locale'
+import { triggerError } from '../platform/haptics/haptics'
 import {
   downloadPhoneSpeech,
   hasPhoneSpeech,
@@ -14,7 +15,8 @@ import {
   saveSpeechPreference
 } from './phone-speech'
 import type { PhoneSpeechStatus } from './phone-speech-status'
-import { SettingsSection } from './settings-screen-frame'
+import { Presence } from '../components/motion/AutoHeight'
+import { SettingsNote, SettingsSection } from './settings-screen-frame'
 
 type PhoneSpeech = { status: PhoneSpeechStatus } | { status: 'downloading'; progress: number }
 
@@ -61,7 +63,7 @@ function downloadSizeText(t: Translate, locale: string, intlLocale: string): str
 const PHONE_SPEECH_RECHECK_MS = 3_000
 
 // A shell built before on-device speech has nothing to choose between.
-export function voiceTranscribeOnShown(): boolean {
+function voiceTranscribeOnShown(): boolean {
   return hasPhoneSpeech()
 }
 
@@ -74,6 +76,7 @@ export function VoiceTranscribeOnSection() {
   const [error, setError] = useState<'load' | 'save'>()
   const [phone, setPhone] = useState<PhoneSpeech | null>(null)
   // Progress events and the download's promise arrive apart; a late event must not reopen a finished download.
+  const [downloadFailed, setDownloadFailed] = useState(false)
   const downloadingRef = useRef(false)
   const supported = voiceTranscribeOnShown()
 
@@ -120,6 +123,7 @@ export function VoiceTranscribeOnSection() {
   }
 
   const choose = (next: DictationEnginePreference) => {
+    setDownloadFailed(false)
     setSaving(next)
     setError(undefined)
     void saveSpeechPreference(next).then(
@@ -128,22 +132,13 @@ export function VoiceTranscribeOnSection() {
         setSaving(undefined)
       },
       () => {
+        triggerError()
         setError('save')
         setSaving(undefined)
       }
     )
   }
   const disabled = saving !== undefined || (preference === undefined && !error)
-  const footer =
-    error === 'save'
-      ? t('settings.voiceTranscribeOn.saveFailed', 'Could not save your choice. Try again.')
-      : error === 'load'
-        ? t(
-            'settings.voiceTranscribeOn.loadFailed',
-            'Could not read your choice. Select where to transcribe.'
-          )
-        : t('settings.voiceTranscribeOn.footer', 'Automatic uses this phone when it can.')
-
   const downloadTitle = t('settings.voiceTranscribeOn.download', 'Download for this phone')
   const downloadSize = downloadSizeText(t, onDeviceSpeechLocale(), intlLocale)
 
@@ -152,15 +147,20 @@ export function VoiceTranscribeOnSection() {
       return
     }
     downloadingRef.current = true
+    setDownloadFailed(false)
     setPhone({ status: 'downloading', progress: 0 })
     void downloadPhoneSpeech(onDeviceSpeechLocale(), (progress) => {
       if (downloadingRef.current) {
         setPhone({ status: 'downloading', progress })
       }
     })
-      .catch(() => {})
-      .then(() => {
+      .catch(() => false)
+      .then((installed) => {
         downloadingRef.current = false
+        if (!installed) {
+          triggerError()
+          setDownloadFailed(true)
+        }
         return readPhone()
       })
   }
@@ -169,7 +169,33 @@ export function VoiceTranscribeOnSection() {
     <SettingsSection
       radioGroup
       title={t('settings.voiceTranscribeOn.heading', 'Transcribe on')}
-      footer={footer}
+      footer={
+        <>
+          <SettingsNote>
+            {t('settings.voiceTranscribeOn.footer', 'Automatic uses this phone when it can.')}
+          </SettingsNote>
+          <Presence>
+            {error || downloadFailed ? (
+              <SettingsNote error>
+                {error === 'load'
+                  ? t(
+                      'settings.voiceTranscribeOn.loadFailed',
+                      'Could not read your choice. Select where to transcribe.'
+                    )
+                  : error === 'save'
+                    ? t(
+                        'settings.voiceTranscribeOn.saveFailed',
+                        'Your choice wasn’t saved. Try again.'
+                      )
+                    : t(
+                        'settings.voiceTranscribeOn.downloadFailed',
+                        'The language didn’t download. Check your connection and try again.'
+                      )}
+              </SettingsNote>
+            ) : null}
+          </Presence>
+        </>
+      }
     >
       <ListRow
         key="automatic"

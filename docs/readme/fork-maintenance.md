@@ -14,11 +14,11 @@ git pull --ff-only origin integration
 git merge --no-ff mderk/quick-comments
 ```
 
-Keep upstream sync changes on `fork/upstream-sync` and merge those into `integration` separately. After merging an upstream release, update each active feature only from clean upstream history. If upstream adopts a feature, check the combined result before dropping local changes.
+Keep upstream sync changes on `mderk/upstream-sync/*` branches and merge those into `integration` separately. After merging an upstream release, update each active feature only from clean upstream history. If upstream adopts a feature, check the combined result before dropping local changes.
 
 ## Stable releases
 
-The workflow checks for a stable Orca release daily at 06:17 UTC when enabled. It opens a pull request into `integration`, even when GitHub needs conflicts resolved. The candidate contains the new release with `.github/workflows` copied from the fork. Its parents are the previously installed upstream tag and the new upstream tag. The old tag must be an ancestor of `integration`. This lets Git compare the two releases while preserving changes made on the fork.
+The workflow checks for a stable Orca release at minute 17 of each hour when enabled. It opens a pull request into `integration`, even when GitHub needs conflicts resolved. The candidate contains the new release with `.github/workflows` copied from the fork. Its parents are the previously installed upstream tag and the new upstream tag. The old tag must be an ancestor of `integration`. This lets Git compare the two releases while preserving changes made on the fork.
 
 The candidate is a release snapshot. Never install it directly. Review the three-way result with `integration` and use a merge commit to retain upstream ancestry. Review upstream workflow changes separately when adopting them.
 

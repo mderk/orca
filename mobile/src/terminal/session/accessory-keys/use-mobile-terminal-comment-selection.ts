@@ -1,8 +1,8 @@
 import { useCallback, useRef, useState, type RefObject } from 'react'
 import type { MobileSessionGroups } from '../../../session/mobile-session-groups'
 import { useWorkspaceExecutionHost } from '../../../navigation/workspace-execution-host'
-import { quickCommentsEnabled } from '../../../../../src/shared/quick-comments-mobile'
-import { stripTerminalSelectionGutter } from '../../../../../src/shared/terminal/output/terminal-selection-gutter'
+import { quickCommentsEnabled } from '#shared/quick-comments-mobile'
+import { stripTerminalSelectionGutter } from '#shared/terminal/output/terminal-selection-gutter'
 
 export function useMobileTerminalCommentSelection(
   scope: Pick<

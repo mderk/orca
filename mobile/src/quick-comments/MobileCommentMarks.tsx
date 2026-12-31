@@ -1,6 +1,6 @@
 import { createContext, useContext, useLayoutEffect, useState, useRef } from 'react'
 import { View, StyleSheet, type HostInstance } from 'react-native'
-import type { QuickComment } from '../../../src/shared/quick-comments'
+import type { QuickComment } from '#shared/quick-comments'
 import { useMobileColors } from '../theme/use-mobile-color-scheme'
 
 export type CommentMarks = { comments: readonly QuickComment[]; active?: string }
