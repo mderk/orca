@@ -1,4 +1,5 @@
 import { isBotGroupMemberSession } from '#shared/bots/groups/bot-group'
+import { MobileCommentMarksContext } from '../../quick-comments/MobileCommentMarks'
 import { useMobileBotUpdateList } from './transcript/projection/use-mobile-bot-update-list'
 import { MobileBotFirstScreen, useMobileBotFirstScreen } from './MobileBotFirstScreen'
 import { useMobileBotQuestionAnswering } from './transcript/bot-questions/use-mobile-bot-question-answering'
@@ -52,7 +53,6 @@ import { useMobileNativeChatUnderfill } from './transcript/ingestion/use-mobile-
 import { MobileNativeChatRowList } from './transcript/MobileNativeChatRowList'
 import { useMobileNativeChatRowRenderer } from './transcript/projection/use-mobile-native-chat-row-renderer'
 import { MobileNativeChatDeliveryContext } from './transcript/notices/mobile-native-chat-delivery'
-import { useMobileNativeChatRefusedSends } from './transcript/notices/use-mobile-native-chat-refused-sends'
 import { MobileNativeChatOpenFileContext } from './links/mobile-native-chat-open-file-context'
 import { MobileNativeChatChangedFilesCardContext } from './transcript/tool-results/mobile-native-chat-changed-files-card-context'
 import { MobileNativeChatDockMotion } from './lower-region/MobileNativeChatDockMotion'
@@ -61,115 +61,113 @@ import { MobileNativeChatQueueAbovePromptContext } from './lower-region/mobile-n
 import { MobileNativeChatPromptStrip } from './input/prompts/MobileNativeChatPromptStrip'
 import { useMobileNativeChatPromptSlot } from './input/prompts/use-mobile-native-chat-prompt-slot'
 import { MobileNativeChatOfflineQueue } from './input/queued-messages/MobileNativeChatOfflineQueue'
-import { useMobileNativeChatOfflineQueue } from './composer/delivery/use-mobile-native-chat-offline-sends'
+import { useMobileChatDelivery } from './composer/delivery/use-mobile-chat-delivery'
 import { useMobileNativeChatUnderlay } from './lower-region/mobile-native-chat-underlay'
 import { useThemedStyles } from '../../theme/themed-styles'
 import { LoadedContent } from '../../components/motion/LoadedContent'
 import { useSystemTextScale } from '../../theme/use-system-text-scale'
+import { useMobileNativeChatQuickComments } from './composer/use-mobile-native-chat-quick-comments'
 
 export type { MobileNativeChatInputLockReason } from './mobile-native-chat-view-props'
 
 type Props = ComposerTrayProps & MobileNativeChatMicProps & MobileNativeChatViewProps
 
-export function MobileNativeChatView({
-  itemNavigation,
-  messages,
-  folded,
-  status,
-  error,
-  readFailedFinally = false,
-  onRetryRead,
-  clearing = false,
-  agent,
-  sessionLive,
-  agentWorking,
-  canStop = agentWorking,
-  sendFollowUp,
-  awaitingInput = null,
-  structuredActivityUi = false,
-  turnIndicator = null,
-  workingStartedAt,
-  settledTurns,
-  turnJournal = null,
-  showsTurnDiffs = true,
-  transcriptLoading = false,
-  attentionRead = null,
-  receipts = null,
-  actionablePromptIds,
-  onStop,
-  streaming,
-  hasMore,
-  olderPages = 'idle',
-  onLoadEarlier,
-  onSend,
-  sendSurfaceId,
-  sessionId = null,
-  pickedTargetSelection,
-  getSendCompletionGeneration,
-  getComposerEditGeneration,
-  pending,
-  onWithdrawPending,
-  imagePreviewsByMessageId,
-  draftKey,
-  composerScopeKey,
-  onComposerTextChange,
-  onAttachImage,
-  onPasteImages,
-  attachments,
-  onRemoveAttachment,
-  isAttaching,
-  onMicPress,
-  micActive,
-  micStarting,
-  micProcessing,
-  dictationMode,
-  onMicPressIn,
-  onMicPressOut,
-  inputLockReason,
-  hostOutage = null,
-  sendErrorMessage,
-  onClearSendError,
-  onDismissSendError,
-  filePaths,
-  onNeedFiles,
-  fileReference,
-  skillDiscovery,
-  onNeedSkills,
-  sessionOptions,
-  contextUsage = null,
-  promptSuggestion = null,
-  structuredComposer: structured = null,
-  ask,
-  askKey,
-  askWait,
-  onDismissAsk,
-  onAnswerAsk,
-  askPending,
-  askSendSource,
-  askRequiresTerminal = false,
-  onAnswerInTerminal,
-  onCancelAsk,
-  onCancelPrompt,
-  onCollapseAsk,
-  onCollapsePrompt,
-  collapsedPrompt,
-  question,
-  onAnswerQuestion,
-  questionAttachTo,
-  permission,
-  workerDock,
-  workerApprovals,
-  promptKey,
-  onRespondPermission,
-  composerTray: {
-    content: trayContent,
-    queueKey,
-    composerInputRef: inputRef,
-    ...tray
-  } = NO_COMPOSER_TRAY,
-  onOpenFile,
-  keyboardInset = 0
-}: Props): React.JSX.Element {
+export function MobileNativeChatView(props: Props): React.JSX.Element {
+  const {
+    itemNavigation,
+    messages,
+    folded,
+    status,
+    error,
+    readFailedFinally = false,
+    onRetryRead,
+    clearing = false,
+    agent,
+    sessionLive,
+    agentWorking,
+    canStop = agentWorking,
+    sendFollowUp,
+    awaitingInput = null,
+    structuredActivityUi = false,
+    turnIndicator = null,
+    workingStartedAt,
+    settledTurns,
+    turnJournal = null,
+    showsTurnDiffs = true,
+    transcriptLoading = false,
+    attentionRead = null,
+    receipts = null,
+    actionablePromptIds,
+    onStop,
+    streaming,
+    hasMore,
+    olderPages = 'idle',
+    onLoadEarlier,
+    sendSurfaceId,
+    sessionId = null,
+    pickedTargetSelection,
+    getSendCompletionGeneration,
+    getComposerEditGeneration,
+    pending,
+    imagePreviewsByMessageId,
+    draftKey,
+    composerScopeKey,
+    onComposerTextChange,
+    onAttachImage,
+    onPasteImages,
+    attachments,
+    onRemoveAttachment,
+    isAttaching,
+    onMicPress,
+    micActive,
+    micStarting,
+    micProcessing,
+    dictationMode,
+    onMicPressIn,
+    onMicPressOut,
+    hostOutage = null,
+    sendErrorMessage,
+    onDismissSendError,
+    filePaths,
+    onNeedFiles,
+    fileReference,
+    skillDiscovery,
+    onNeedSkills,
+    sessionOptions,
+    contextUsage = null,
+    promptSuggestion = null,
+    structuredComposer: structured = null,
+    ask,
+    askKey,
+    askWait,
+    onDismissAsk,
+    onAnswerAsk,
+    askPending,
+    askSendSource,
+    askRequiresTerminal = false,
+    onAnswerInTerminal,
+    onCancelAsk,
+    onCancelPrompt,
+    onCollapseAsk,
+    onCollapsePrompt,
+    collapsedPrompt,
+    question,
+    onAnswerQuestion,
+    questionAttachTo,
+    permission,
+    workerDock,
+    workerApprovals,
+    promptKey,
+    onRespondPermission,
+    composerTray: {
+      content: trayContent,
+      queueKey,
+      composerInputRef: inputRef,
+      ...tray
+    } = NO_COMPOSER_TRAY,
+    onOpenFile,
+    keyboardInset = 0
+  } = props
   const styles = useThemedStyles(stylesSheet)
   const underlay = useMobileNativeChatUnderlay()
   const t = useMobileTranslation()
@@ -187,7 +185,7 @@ export function MobileNativeChatView({
     turnLive: agentWorking === true,
     turnJournal
   })
-  const { jumpToTail, sendWithPin, recordScrollMetrics, scrollMayLoadEarlier } = tail
+  const { jumpToTail, recordScrollMetrics, scrollMayLoadEarlier } = tail
 
   const hasAttachments = Boolean(attachments?.length || structured?.files.length || isAttaching)
   const {
@@ -211,51 +209,12 @@ export function MobileNativeChatView({
   // Lock only terminal-backed Send (shown or deferred): it can answer an agent prompt, while drafting is harmless and structured sends queue.
   const hasPrompt = promptShown || promptDeferred
   const member = isBotGroupMemberSession(sessionId)
-  const { onStructuredSendSettled } = tail
-  const sendStructured = useCallback<typeof onSend>(
-    async (text, intent) => {
-      let clientMessageId: string | undefined
-      try {
-        return await onSend(text, {
-          ...intent,
-          onCreated: (id) => {
-            clientMessageId = id
-            intent?.onCreated?.(id)
-          }
-        })
-      } finally {
-        if (clientMessageId) {
-          onStructuredSendSettled(clientMessageId)
-        }
-      }
-    },
-    [onSend, onStructuredSendSettled]
+  const { handleSend, offlineQueue, delivery } = useMobileChatDelivery(
+    props,
+    tail,
+    member,
+    waitingOnYou
   )
-  const sendToHost = structuredActivityUi ? sendStructured : onSend
-  const offlineQueue = useMobileNativeChatOfflineQueue({
-    scope: draftKey,
-    inputLockReason: inputLockReason ?? null,
-    held: member || (structuredActivityUi ? status !== 'ready' : waitingOnYou),
-    send: sendToHost,
-    readTargetSelection: useCallback(() => pickedTargetSelection, [pickedTargetSelection])
-  })
-  // Typed card fallbacks still need the host's refusal. Never add them to a member's queue.
-  const sendMessage = member ? sendToHost : offlineQueue.send
-  const handleSend = useCallback(
-    async (...send: Parameters<typeof onSend>): Promise<boolean> => {
-      // Retire the previous notice before this action can report a new one.
-      onClearSendError?.()
-      return sendWithPin(() => sendMessage(...send))
-    },
-    [sendMessage, onClearSendError, sendWithPin]
-  )
-
-  const delivery = useMobileNativeChatRefusedSends({
-    pending,
-    send: waitingOnYou || offlineQueue.composerLock.disabled ? null : handleSend,
-    withdraw: onWithdrawPending
-  })
-
   const dictating = Boolean(micActive || micStarting || micProcessing)
   const questionAnswer = useMobileBotQuestionAnswering(
     handleSend,
@@ -263,6 +222,13 @@ export function MobileNativeChatView({
     !promptOwnsInput && !offlineQueue.composerHidden
   )
 
+  const botPaused = useContext(MobileBotPausedContext)
+  const comments = useMobileNativeChatQuickComments(props, {
+    member,
+    offlineQueue,
+    questionAnswer,
+    sendBlocked: botPaused || (!structuredActivityUi && hasPrompt)
+  })
   const loadEarlier = useCallback(() => onLoadEarlier?.(), [onLoadEarlier])
   const loadEarlierNearTop = hasMore && olderPages === 'idle' ? loadEarlier : undefined
   const onScroll = useCallback(
@@ -277,7 +243,6 @@ export function MobileNativeChatView({
   )
 
   const turnBot = useContext(MobileNativeChatBotIdentityContext)
-  const botPaused = useContext(MobileBotPausedContext)
   const drawsChangedFilesCard = showsTurnDiffs && turnBot === null
   const firstScreen = useMobileBotFirstScreen(
     messages,
@@ -325,11 +290,12 @@ export function MobileNativeChatView({
     workerDock,
     fontScale,
     keyOf: rowKeys.keyOf,
-    itemNavigation
+    itemNavigation: itemNavigation ?? comments.navigation
   })
   const itemJump = useMobileNativeChatItemNavigation({
-    navigation: itemNavigation,
+    navigation: itemNavigation ?? comments.navigation,
     rows: list.rows,
+    workRuns: turns.presentation.workRuns,
     rowKeys,
     ready: status === 'ready',
     hasMore,
@@ -394,6 +360,7 @@ export function MobileNativeChatView({
         {trayContent}
         <MobileNativeChatOfflineQueue queue={offlineQueue} agent={agent} sessionId={sessionId} />
       </MobileNativeChatQueueAbovePromptContext>
+      {comments.tray}
       {workerApproval.card}
       <MobileNativeChatPromptCard
         key={promptKey ?? undefined}
@@ -413,7 +380,7 @@ export function MobileNativeChatView({
           draftScopeKey={composerScopeKey}
           structured={structuredActivityUi ? structured : null}
           {...{ draftKey, sendSurfaceId, readOnly: member }}
-          {...{ onChangeText: onComposerTextChange, onSend: questionAnswer.send }}
+          onChangeText={onComposerTextChange}
           {...{ getSendCompletionGeneration, getComposerEditGeneration, inputRef, sendFollowUp }}
           steerHead={tray.steerHead}
           {...{ agent, sessionOptions, contextUsage }}
@@ -421,7 +388,7 @@ export function MobileNativeChatView({
           {...{ isAttaching, onMicPress, micActive, micStarting, micProcessing }}
           {...{ dictationMode, onMicPressIn, onMicPressOut }}
           {...offlineQueue.composerLock}
-          sendDisabled={botPaused || (!structuredActivityUi && hasPrompt)}
+          {...comments.composer}
           placeholder={questionAnswer.placeholder ?? composerPlaceholder}
           promptSuggestion={hasPrompt || offlineQueue.sends.length ? null : promptSuggestion}
           {...{ filePaths, onNeedFiles, fileReference, skillDiscovery, onNeedSkills }}
@@ -454,16 +421,25 @@ export function MobileNativeChatView({
                 <MobileWorkerApprovalReceiptsContext value={workerReceipts}>
                   <MobileNativeChatChangedFilesCardContext value={drawsChangedFilesCard}>
                     <View ref={underlay.holderRef} style={underlay.holderStyle ?? styles.listFill}>
-                      <MobileNativeChatRowList
-                        {...list}
-                        {...{ tail, rowKeys, footer, emptyStateView, onScroll, layoutKey }}
-                        {...{ header, hasHeader: hasMore === true, onNearTop: loadEarlierNearTop }}
-                        onUnderfilled={underfill.fill}
-                        turnEnds={turns.turnEnds}
-                        onStepsLeft={turns.onStepsLeft}
-                        {...{ roots: disclosures.roots, contentContainerStyle: styles.listContent }}
-                        {...{ itemJump, pinchGesture, promptCardState }}
-                      />
+                      <MobileCommentMarksContext value={comments.marks}>
+                        <MobileNativeChatRowList
+                          {...list}
+                          {...{ tail, rowKeys, footer, emptyStateView, onScroll, layoutKey }}
+                          {...{
+                            header,
+                            hasHeader: hasMore === true,
+                            onNearTop: loadEarlierNearTop
+                          }}
+                          onUnderfilled={underfill.fill}
+                          turnEnds={turns.turnEnds}
+                          onStepsLeft={turns.onStepsLeft}
+                          {...{
+                            roots: disclosures.roots,
+                            contentContainerStyle: styles.listContent
+                          }}
+                          {...{ itemJump, pinchGesture, promptCardState }}
+                        />
+                      </MobileCommentMarksContext>
                     </View>
                   </MobileNativeChatChangedFilesCardContext>
                 </MobileWorkerApprovalReceiptsContext>

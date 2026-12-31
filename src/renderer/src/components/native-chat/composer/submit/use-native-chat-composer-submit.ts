@@ -144,6 +144,7 @@ export function useNativeChatComposerSubmit(args: {
   heldReason?: string
   /** An optional-prompt action still passes the shared paste and attachment admission. */
   submitEmpty?: () => void
+  hasComments?: boolean
   sendPty: () => void
   sendStructured: NativeChatStructuredComposerSend
   /** Commands Orca owns, like `/resume`; `consume` true means the draft never reaches the agent. */
@@ -157,6 +158,7 @@ export function useNativeChatComposerSubmit(args: {
   orcaCommand: boolean
 } {
   const { caret, disabled, draft, draftScopeKey, imageAttachments, sendPty, sendStructured } = args
+  const hasComments = args.hasComments === true
   const held = args.held === true
   const { heldReason, preparingDrop } = args
   const { agent, orcaCommands, setCaret, setDraft, structuredTransport, submitEmpty, textareaRef } =
@@ -345,7 +347,12 @@ export function useNativeChatComposerSubmit(args: {
         }
       } else if (!structuredTransport) {
         sendPty()
-      } else if (!disabled && draft.trim() === '' && imageAttachments.length === 0) {
+      } else if (
+        !disabled &&
+        draft.trim() === '' &&
+        imageAttachments.length === 0 &&
+        !hasComments
+      ) {
         submitEmpty?.()
       } else if (!disabled) {
         if (intent) {
@@ -362,6 +369,7 @@ export function useNativeChatComposerSubmit(args: {
       disabled,
       draft,
       draftScopeKey,
+      hasComments,
       held,
       heldReason,
       imageAttachments,

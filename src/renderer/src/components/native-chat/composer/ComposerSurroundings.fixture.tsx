@@ -1,4 +1,6 @@
-import { useRef } from 'react'
+import { useEffect, useId, useRef } from 'react'
+import { quickComments } from '#shared/quick-comments'
+import { useNativeChatQuickComments } from '../selection-quotes/NativeChatQuickComments'
 import { defineFixture } from '../../../component-fixtures/component-fixture'
 import { setRendererUiLanguage } from '@/i18n/i18n'
 import type { StructuredPromptItem } from '../../../../../shared/agent-session/view/structured-agent-session-message-projection'
@@ -28,6 +30,7 @@ type Scene = {
   question?: boolean
   /** Only the composer and the usage-limit card: every other neighbour off. */
   bare?: boolean
+  comments?: boolean
   usage: UsageLimitFixtureState
   /** False: the chat continued, so no stop is current. */
   stopped?: boolean
@@ -153,12 +156,28 @@ async function showJumpToLatest(frame: HTMLElement): Promise<void> {
   await new Promise((resolve) => setTimeout(resolve, 100))
 }
 
+function ComposerWithComments() {
+  const scope = `chat:fixture:${useId()}`
+  const review = useNativeChatQuickComments(scope, true, () => {})
+  useEffect(() => {
+    quickComments.add(scope, 'Move validation into the uploader.', 'Reuse the server size limit.')
+    return () => quickComments.clear(scope)
+  }, [scope])
+  return (
+    <>
+      {!review.attached && review.list}
+      <RealComposer commentAttachment={review.attached ? review.list : null} />
+    </>
+  )
+}
+
 function scene(
   width: number,
   {
     open = false,
     question = false,
     bare = false,
+    comments = false,
     usage,
     stopped = true,
     prompt,
@@ -201,7 +220,11 @@ function scene(
                   hosted: true,
                   dockTranscript: true,
                   promptReplacesComposer: !held,
-                  composer: <RealComposer escapeStopArmed={escapeToast} />,
+                  composer: comments ? (
+                    <ComposerWithComments />
+                  ) : (
+                    <RealComposer escapeStopArmed={escapeToast} />
+                  ),
                   promptCard: prompt ? <PromptCard kind={prompt} /> : undefined
                 }
               )}
@@ -220,6 +243,9 @@ function scene(
 export const limit320 = scene(320, { usage: limitHit })
 export const limit390 = scene(390, { usage: limitHit })
 export const limit720 = scene(720, { usage: limitHit })
+export const comments320 = scene(320, { usage: limitHit, comments: true })
+export const comments390 = scene(390, { usage: limitHit, comments: true })
+export const comments720 = scene(720, { usage: limitHit, comments: true })
 export const auto320 = scene(320, { usage: autoOn })
 export const auto390 = scene(390, { usage: autoOn })
 export const auto720 = scene(720, { usage: autoOn })

@@ -1,14 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import type { AgentJournalCursor } from '../../../../../../src/shared/agent-session/journal/agent-session-journal-identity'
-import type { AgentJournalSubmission } from '../../../../../../src/shared/agent-session/journal/agent-session-journal-types'
-import { agentJournalSubmissionKey } from '../../../../../../src/shared/agent-session/journal/agent-session-journal-item-key'
-import type { StructuredAgentSessionOptimisticMessage } from '../../../../../../src/shared/agent-session/view/structured-agent-session-message-projection'
+import type { AgentJournalCursor } from '#shared/agent-session/journal/agent-session-journal-identity'
+import type { AgentJournalSubmission } from '#shared/agent-session/journal/agent-session-journal-types'
+import { agentJournalSubmissionKey } from '#shared/agent-session/journal/agent-session-journal-item-key'
+import type { StructuredAgentSessionOptimisticMessage } from '#shared/agent-session/view/structured-agent-session-message-projection'
 import {
   structuredAgentSessionReadCoversSend,
   structuredAgentSessionSettledSends
-} from '../../../../../../src/shared/agent-session/requests/structured-agent-session-send-settlement'
+} from '#shared/agent-session/requests/structured-agent-session-send-settlement'
 import { mergeSentImagePreviews } from '../drafts/mobile-native-chat-draft-reconcile'
-import type { AgentSessionQueuedMessage } from '../../../../../../src/shared/agent-session/requests/agent-session-queued-message-wire'
+import type { AgentSessionQueuedMessage } from '#shared/agent-session/requests/agent-session-queued-message-wire'
 import type { MobileNativeChatSendErrorReporter } from './use-mobile-native-chat-send-error'
 import {
   unconfirmedSendMessage,
@@ -42,7 +42,7 @@ function settleRecordedSend(id: string): void {
   if (entry) {
     settleMobileNativeChatOfflineSend(entry.scope, id, true)
   }
-  settleMobileNativeChatInFlightSend(id)
+  settleMobileNativeChatInFlightSend(id, 'recorded')
 }
 
 export type MobileStructuredSends = {

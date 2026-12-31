@@ -7,7 +7,7 @@ import {
   readNativeChatQuotableSelection
 } from '../../../../../shared/native-chat/input/quotes/native-chat-quote-selection'
 import { readNativeChatTranscriptSelection } from './native-chat-transcript-selection'
-import { SelectionAddToChatPopover } from './SelectionAddToChatPopover'
+import { SelectionAddToChatPopover, type QuotableSelection } from './SelectionAddToChatPopover'
 
 function copyTranscriptSelectionOnSelect(root: HTMLElement): void {
   if (!useAppStore.getState().settings?.terminalClipboardOnSelect) {
@@ -23,6 +23,8 @@ function copyTranscriptSelectionOnSelect(root: HTMLElement): void {
 /** A box a selection is quoted into: chat's composer, or an item's comment box. */
 export type NativeChatQuoteTarget = Pick<NativeChatComposerHandle, 'acceptsText' | 'appendText'>
 
+export type NativeChatCommentSelection = QuotableSelection & { addToChat: () => boolean }
+
 /** The quote target of a box built on chat's composer. */
 export function composerQuoteTarget(
   composer: RefObject<NativeChatComposerHandle | null>
@@ -36,12 +38,23 @@ export function composerQuoteTarget(
 export function NativeChatSelectionQuote({
   rootRef,
   composerRef,
-  enabled
+  enabled,
+  onComment
 }: {
   rootRef: RefObject<HTMLElement | null>
   composerRef: RefObject<NativeChatQuoteTarget | null>
   enabled: boolean
+  onComment?: (selection: NativeChatCommentSelection) => boolean
 }): React.JSX.Element {
+  function addToChat(text: string): boolean {
+    const composer = composerRef.current
+    if (!composer?.acceptsText()) {
+      return false
+    }
+    composer.appendText(formatNativeChatQuote(text))
+    return true
+  }
+
   return (
     <SelectionAddToChatPopover
       rootRef={rootRef}
@@ -50,7 +63,10 @@ export function NativeChatSelectionQuote({
         composerRef.current?.acceptsText() ? readNativeChatQuotableSelection(root) : null
       }
       onSelectionSettled={copyTranscriptSelectionOnSelect}
-      onAdd={(text) => composerRef.current?.appendText(formatNativeChatQuote(text))}
+      onComment={(selection) =>
+        onComment?.({ ...selection, addToChat: () => addToChat(selection.text) }) ?? false
+      }
+      onAdd={addToChat}
     />
   )
 }

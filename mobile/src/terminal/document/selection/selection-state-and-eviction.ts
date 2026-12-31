@@ -97,5 +97,6 @@ export function startSelectionStateAndEviction(scope: TerminalDocumentScope) {
   scope.handleEnd = elementInRoot(scope.root, 'sel-handle-end')
   scope.selMenu = elementInRoot(scope.root, 'sel-menu')
   scope.btnCopy = elementInRoot(scope.root, 'sel-menu-copy')
+  scope.btnComment = elementInRoot(scope.root, 'sel-menu-comment')
   scope.btnSelAll = elementInRoot(scope.root, 'sel-menu-all')
 }

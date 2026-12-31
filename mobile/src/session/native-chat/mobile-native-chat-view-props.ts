@@ -1,12 +1,12 @@
-import type { WorkerDockEntry } from '../../../../src/shared/orchestration/dock/worker-dock'
-import type { StructuredAgentSessionTargetSelection } from '../../../../src/shared/agent-session/requests/structured-agent-session-send-mutation'
+import type { WorkerDockEntry } from '#shared/orchestration/dock/worker-dock'
+import type { StructuredAgentSessionTargetSelection } from '#shared/agent-session/requests/structured-agent-session-send-mutation'
 import type { MobileSessionItemNavigation } from '../mobile-session-item-target'
-import type { NativeChatSkillDiscoverySnapshot } from '../../../../src/shared/native-chat/input/composer/native-chat-picker-items'
-import type { NativeChatMessage } from '../../../../src/shared/native-chat/native-chat-types'
-import type { NativeChatTurnJournal } from '../../../../src/shared/native-chat/transcript/turns/native-chat-turn-membership'
-import type { NativeChatResolvedPrompt } from '../../../../src/shared/native-chat/input/questions/native-chat-resolution-receipt'
-import type { NativeChatContextUsageSummary } from '../../../../src/shared/native-chat/native-chat-context-usage-summary'
-import type { NativeChatAwaitingInput } from '../../../../src/shared/native-chat/transcript/turns/native-chat-terminal-turn'
+import type { NativeChatSkillDiscoverySnapshot } from '#shared/native-chat/input/composer/native-chat-picker-items'
+import type { NativeChatMessage } from '#shared/native-chat/native-chat-types'
+import type { NativeChatTurnJournal } from '#shared/native-chat/transcript/turns/native-chat-turn-membership'
+import type { NativeChatResolvedPrompt } from '#shared/native-chat/input/questions/native-chat-resolution-receipt'
+import type { NativeChatContextUsageSummary } from '#shared/native-chat/native-chat-context-usage-summary'
+import type { NativeChatAwaitingInput } from '#shared/native-chat/transcript/turns/native-chat-terminal-turn'
 import type { PendingNativeChatImage } from './composer/attachments/mobile-native-chat-image-attachment'
 import type { MobilePastedImages } from './composer/attachments/mobile-native-chat-composer-paste'
 import type { MobileNativeChatStructuredComposer } from './composer/commands/mobile-native-chat-structured-composer'
@@ -17,13 +17,15 @@ import type { OlderPagePhase } from './transcript/ingestion/use-mobile-older-pag
 import type {
   NativeChatLiveTurnIndicator,
   NativeChatSettledTurns
-} from '../../../../src/shared/native-chat/transcript/turns/native-chat-turn-status'
+} from '#shared/native-chat/transcript/turns/native-chat-turn-status'
 import type { ComponentProps } from 'react'
 import type { MobileNativeChatSendProps } from './composer/MobileNativeChatComposer'
 import type { MobileNativeChatPromptCard } from './input/prompts/MobileNativeChatPromptCard'
 import type { MobileNativeChatInputLockStatus } from './composer/field/MobileNativeChatInputLockStatus'
 import type { MobileNativeChatPendingItem } from './transcript/projection/mobile-native-chat-render-data'
 import type { MobileWorkerApprovals } from './input/prompts/use-mobile-worker-approvals'
+
+import type { MobileQuickCommentQuote, PinPassage } from '../../quick-comments/MobileQuickComments'
 
 // unreachable: the host is out and nothing can wait for it, so the composer gives way to why.
 export type MobileNativeChatInputLockReason = 'disconnected' | 'unreachable' | 'waiting'
@@ -82,6 +84,9 @@ export type MobileNativeChatViewProps = MobileNativeChatSendProps &
     imagePreviewsByMessageId?: Record<string, string[]>
     composerScopeKey?: string | null
     draftKey: string | null
+    commentQuote?: MobileQuickCommentQuote | null
+    dismissComment?: () => void
+    onCommentSelection?: PinPassage
     onComposerTextChange: (text: string) => void
     onAttachImage?: () => void
     onPasteImages?: (paste: MobilePastedImages) => void

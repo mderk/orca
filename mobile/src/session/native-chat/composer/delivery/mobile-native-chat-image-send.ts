@@ -1,6 +1,6 @@
-import { agentImagePasteWrites } from '../../../../../../src/shared/native-chat/input/composer/agent-image-paste'
-import { agentImagePastePath } from '../../../../../../src/shared/native-chat/input/composer/agent-image-paste-path'
-import { buildNativeChatImagePasteBytes } from '../../../../../../src/shared/native-chat/input/composer/native-chat-paste-bytes'
+import { agentImagePasteWrites } from '#shared/native-chat/input/composer/agent-image-paste'
+import { agentImagePastePath } from '#shared/native-chat/input/composer/agent-image-paste-path'
+import { buildNativeChatImagePasteBytes } from '#shared/native-chat/input/composer/native-chat-paste-bytes'
 import {
   MOBILE_NATIVE_CHAT_MIN_WRITE_TIMEOUT_MS,
   openMobileNativeChatSendBudget,
@@ -75,6 +75,7 @@ export async function pasteMobileNativeChatImagePaths({
         terminal,
         text,
         enter: false,
+        ...(agent === 'codex' ? { requireCodexComposer: true as const } : {}),
         ...clientField
       },
       // Reconnect wait spends the same budget; do not restart its clock after connecting.

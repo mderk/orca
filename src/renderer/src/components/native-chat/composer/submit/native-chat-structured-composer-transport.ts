@@ -96,6 +96,7 @@ export type NativeChatStructuredComposerTransport = {
   runtime: 'local' | 'remote'
   /** The session behind this composer; a real user send relinquishes orchestration ownership. */
   sessionId: string
+  quickCommentScope?: string
   attachmentStagingScope?: string
   keepDraftUntilAccepted?: boolean
   /** Owning runtime for that report; null is the local runtime. */

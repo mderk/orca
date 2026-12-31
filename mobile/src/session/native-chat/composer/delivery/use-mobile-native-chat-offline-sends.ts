@@ -145,6 +145,10 @@ export function useMobileNativeChatOfflineQueue(args: {
         }
         return accepted
       }
+      // Keep commented drafts available for editing until their next send can reach the host.
+      if (intent?.quickCommentScope) {
+        return false
+      }
       // A send that carries its own inputs leaves the composer alone; else the composer's chips go with it.
       const own = intent?.queued
       const draftInputs = own ? undefined : readMobileNativeChatDraftInputs(scope)

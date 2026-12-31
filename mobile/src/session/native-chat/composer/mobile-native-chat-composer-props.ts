@@ -1,3 +1,7 @@
+import type {
+  MobileQuickCommentQuote,
+  PinPassage
+} from '../../../quick-comments/MobileQuickComments'
 import type { TextInputInstance } from 'react-native'
 import type { NativeChatSendFollowUp } from '#shared/native-chat/input/composer/native-chat-follow-up-behavior'
 import type { NativeChatSkillDiscoverySnapshot } from '#shared/native-chat/input/composer/native-chat-picker-items'
@@ -29,6 +33,15 @@ export type MobileNativeChatComposerProps = MobileNativeChatMicProps & {
   structured?: MobileNativeChatStructuredComposer | null
   value: string
   onChangeText: (text: string) => void
+  hasComments?: boolean
+  inlineComment?: {
+    scope: string
+    quote?: string
+    location?: MobileQuickCommentQuote['location']
+    pin: PinPassage
+    close: () => void
+    mic?: MobileNativeChatMicProps
+  }
   onSend: (text: string, intent?: MobileNativeChatSendIntent) => Promise<boolean>
   /** While the agent works on a host that queues: what a tap on Send does and whether holding it offers the other way; null otherwise. */
   sendFollowUp?: NativeChatSendFollowUp | null

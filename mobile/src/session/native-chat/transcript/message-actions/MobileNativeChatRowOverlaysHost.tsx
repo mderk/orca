@@ -1,3 +1,4 @@
+import type { PinPassage } from '../../../../quick-comments/MobileQuickComments'
 import {
   useCallback,
   useLayoutEffect,
@@ -50,6 +51,7 @@ export function MobileNativeChatRowOverlaysHost({
   linkOpenMode,
   rewind,
   rewindUnavailable = null,
+  onCommentQuote,
   editDraft,
   children
 }: {
@@ -61,6 +63,7 @@ export function MobileNativeChatRowOverlaysHost({
   /** The chat's "Rewind to here"; absent where it can't rewind. */
   rewind?: AgentSessionRewindSurface
   rewindUnavailable?: MobileNativeChatRewindUnavailable | null
+  onCommentQuote?: PinPassage
   /** The chat composer's draft, which Select text can quote into; absent where there is no composer. */
   editDraft?: Dispatch<SetStateAction<string>>
   children?: React.ReactNode
@@ -97,8 +100,10 @@ export function MobileNativeChatRowOverlaysHost({
     const route = linkRouteRef.current
     openMobileWebLink(url, route.linkOpenMode, route.onOpenUrlInOrca, ask)
   }, [])
+  const inlineComments = Boolean(onCommentQuote && composerPresent)
   const overlays = useMemo(
     () => ({
+      inlineComments,
       openImage: (image: MobileNativeChatViewedImage) => setShown({ image }),
       registerImage: images.add,
       failImage: images.fail,
@@ -118,7 +123,7 @@ export function MobileNativeChatRowOverlaysHost({
       openLinkInOrca: onOpenUrlInOrca,
       reportComposerPresent: setComposerPresent
     }),
-    [setShown, openRewind, imageSource, images, routeLink, onOpenUrlInOrca]
+    [inlineComments, setShown, openRewind, imageSource, images, routeLink, onOpenUrlInOrca]
   )
   const openLink = useCallback(
     (url: string) => routeLink(url, (link) => setShown({ link })),
@@ -139,13 +144,23 @@ export function MobileNativeChatRowOverlaysHost({
         message={shown.actionsFor.message}
         rewindable={shown.actionsFor.rewindable}
         rewindUnavailableMessage={unavailableLine}
+        onComment={composerPresent ? onCommentQuote : undefined}
         editDraft={composerPresent ? editDraft : undefined}
         onClose={close}
       />
     ) : shown?.link ? (
       <MobileLinkActionSheet url={shown.link} onClose={close} openInOrca={onOpenUrlInOrca} />
     ) : null
-  }, [shown, setShown, images, onOpenUrlInOrca, unavailableLine, editDraft, composerPresent])
+  }, [
+    shown,
+    setShown,
+    images,
+    onOpenUrlInOrca,
+    unavailableLine,
+    onCommentQuote,
+    editDraft,
+    composerPresent
+  ])
   return (
     <MobileNativeChatRowOverlaysContext.Provider value={overlays}>
       <MarkdownLinkHandlerContext.Provider value={openLink}>

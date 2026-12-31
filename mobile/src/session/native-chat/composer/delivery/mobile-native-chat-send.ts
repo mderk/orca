@@ -7,16 +7,16 @@ import {
   nativeChatTerminalWrite,
   nativeChatTerminalDraftRead
 } from '../../../../terminal/session/mobile-session-terminal-operations'
-import { typeAgentTuiCommand } from '../../../../../../src/shared/agent-launch/startup/agent-tui-command-typing'
-import { readTerminalSendAcknowledgment } from '../../../../../../src/shared/terminal/pty/lifecycle/terminal-send-acknowledgment'
+import { typeAgentTuiCommand } from '#shared/agent-launch/startup/agent-tui-command-typing'
+import { readTerminalSendAcknowledgment } from '#shared/terminal/pty/lifecycle/terminal-send-acknowledgment'
 import {
   AGENT_TUI_CLEAR_MAX_LINES,
   countAgentTuiInputLines,
   buildAgentTuiClearInputForText
-} from '../../../../../../src/shared/agent-launch/startup/agent-tui-input-clear'
+} from '#shared/agent-launch/startup/agent-tui-input-clear'
 
-import type { AgentJournalSkillRef } from '../../../../../../src/shared/agent-session/journal/agent-session-journal-types'
-import type { StructuredAgentSessionTargetSelection } from '../../../../../../src/shared/agent-session/requests/structured-agent-session-send-mutation'
+import type { AgentJournalSkillRef } from '#shared/agent-session/journal/agent-session-journal-types'
+import type { StructuredAgentSessionTargetSelection } from '#shared/agent-session/requests/structured-agent-session-send-mutation'
 
 export type MobileNativeChatRpcSender = Parameters<typeof nativeChatTerminalWrite.request>[0]
 
@@ -35,6 +35,7 @@ type MobileNativeChatSendArgs = {
   // Share this deadline across all heal/paste/text or selector writes in one user action.
   deadline?: number
   requireWriteSettlement?: true
+  requireCodexComposer?: boolean
   /** An empty text's Enter submits what earlier writes left in the prompt. */
   submitsPrompt?: true
   /** A startup-dialog card's choice: the host refuses it unless its screen still reads as this card. */
@@ -47,6 +48,8 @@ export type MobileNativeChatSendOutcome = 'accepted' | 'rejected' | 'unknown' | 
 /** How one send goes: `alternate` does the other thing than the host's follow-up setting; `goal` sends the draft as the chat's goal objective. */
 export type MobileNativeChatSendIntent = {
   alternate?: true
+  /** Attach comments only when this is still the composer’s destination. */
+  quickCommentScope?: string
   goal?: true
   /** Words as typed, never read as a command (an approval's reply). */
   message?: true
@@ -153,6 +156,7 @@ export async function sendMobileNativeChatMessageWithOutcome(
         text: args.text,
         enter: args.enter ?? true,
         ...(args.requireWriteSettlement ? { requireWriteSettlement: true as const } : {}),
+        ...(args.requireCodexComposer ? { requireCodexComposer: true as const } : {}),
         ...(args.submitsPrompt ? { submitsPrompt: true as const } : {}),
         ...(args.requireStartupDialog !== undefined
           ? { requireStartupDialog: args.requireStartupDialog }
@@ -218,6 +222,7 @@ export async function clearMobileNativeChatInput(args: {
   client: RpcClient
   terminal: string
   clearInput: string | null
+  requireCodexComposer?: boolean
   mobileClient?: MobileTerminalClient
   deadline?: number
 }): Promise<boolean> {
@@ -233,6 +238,7 @@ export async function clearMobileNativeChatInput(args: {
         terminal: args.terminal,
         text: args.clearInput,
         enter: false,
+        ...(args.requireCodexComposer ? { requireCodexComposer: true as const } : {}),
         ...(args.mobileClient ? { client: args.mobileClient } : {})
       },
       { timeoutMs, budgetSpansConnect: true }

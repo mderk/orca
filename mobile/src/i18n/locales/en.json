@@ -195,6 +195,8 @@
       "hostUpdateFeature": "Voice settings need a newer version."
     },
     "voiceTranscribeOn": {
+      "loadFailed": "Could not read your choice. Select where to transcribe.",
+      "saveFailed": "Could not save your choice. Try again.",
       "heading": "Transcribe on",
       "automatic": "Automatic",
       "phone": "This phone",
@@ -314,6 +316,7 @@
     "listSeparator": ", ",
     "listAnd": "{{head}} and {{last}}",
     "listOr": "{{head}} or {{last}}",
+    "send": "Send",
     "slowWait": "Taking longer than usual"
   },
   "host": {
@@ -4119,10 +4122,20 @@
       "sourceUnavailable": "Check that the chat has a saved conversation and review the agent's command and settings on the host, then try again."
     },
     "terminalSelection": {
-      "selectAll": "Select all"
+      "selectAll": "Select all",
+      "comment": "Comment"
     },
     "terminal": {
       "inputLabel": "Terminal input"
+    },
+    "quickComments": {
+      "commandsUseTerminal": "Run slash commands in the terminal.",
+      "reviewTerminalInput": "The request could not be confirmed. Check the terminal before trying again.",
+      "agentNotReady": "Switch to an idle agent with its prompt open.",
+      "promptTooLarge": "Shorten the prompt or comments before sending.",
+      "openTerminalPrompt": "Send with comments",
+      "terminalPromptTitle": "Prompt with comments",
+      "terminalPromptPlaceholder": "Write a prompt"
     },
     "terminalInput": {
       "notSentReconnecting": "Not sent, reconnecting"
@@ -5581,6 +5594,17 @@
       "remembered_one": "{{count}} thing remembered",
       "remembered_other": "{{count}} things remembered",
       "title": "What changed"
+    },
+    "quickComments": {
+      "pending": "Comments ({{count}})",
+      "waiting": "Comments can be sent when the host connects and earlier messages are delivered.",
+      "edit": "Edit comment",
+      "remove": "Remove comment",
+      "comment": "Comment",
+      "jump": "Go to passage",
+      "missing": "Could not find the original passage. Your comment was kept.",
+      "selectionHint": "Hold a word, then drag the handles to select text.",
+      "selectPassage": "Select a passage"
     }
   },
   "sourceControl": {

@@ -16,6 +16,11 @@ class ExpoTwoWayAudioModule : Module() {
         var audioEngine: AudioEngine? = null
     }
 
+    private val speechPreferences by lazy {
+        requireNotNull(appContext.reactContext).applicationContext
+            .getSharedPreferences("orca.voice", android.content.Context.MODE_PRIVATE)
+    }
+
     private val speechHandle = lazy {
         OnDeviceSpeech(requireNotNull(appContext.reactContext).applicationContext) { name, body ->
             sendEvent(name, body)
@@ -101,6 +106,15 @@ class ExpoTwoWayAudioModule : Module() {
                  )
              }
          }
+
+        AsyncFunction("readSpeechPreference") {
+            speechPreferences.getString("engine", null)
+        }
+
+        AsyncFunction("writeSpeechPreference") { engine: String ->
+            require(engine == "automatic" || engine == "phone" || engine == "computer")
+            check(speechPreferences.edit().putString("engine", engine).commit())
+        }
 
         AsyncFunction("speechAvailability") Coroutine { locale: String ->
             speech.availability(locale)

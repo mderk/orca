@@ -1,5 +1,10 @@
+import { MobileInlineComment } from './quotes/MobileInlineComment'
+import {
+  appendNativeChatQuote,
+  formatNativeChatQuote
+} from '#shared/native-chat/input/quotes/native-chat-quote-selection'
 import { MobileSlackMirrorItem } from '../slack-mirror/MobileSlackMirrorItem'
-import { getNativeChatAgentProfile } from '../../../../../src/shared/native-chat/input/commands/native-chat-agent-profiles'
+import { getNativeChatAgentProfile } from '#shared/native-chat/input/commands/native-chat-agent-profiles'
 import {
   recordMobileNativeChatSkillPick,
   useMobileNativeChatComposerDraftUnsaved
@@ -53,7 +58,7 @@ import type { MobileNativeChatComposerProps as Props } from './mobile-native-cha
 import { MobileNativeChatMcpTray } from '../mcp/MobileNativeChatMcpTray'
 import { MobileNativeChatEdgeTabs } from './hidden-characters/MobileNativeChatEdgeTabs'
 import { useKeyboardLeaving } from '../../../platform/keyboard/keyboard-leaving'
-import { tuiAgentDisplayName } from '../../../../../src/shared/agent-launch/catalog/tui-agent-display-names'
+import { tuiAgentDisplayName } from '#shared/agent-launch/catalog/tui-agent-display-names'
 import { useThemedStyles } from '../../../theme/themed-styles'
 
 const NO_FILE_PATHS: string[] = []
@@ -72,6 +77,8 @@ export function MobileNativeChatComposer({
   onPickSkill,
   value,
   onChangeText,
+  hasComments = false,
+  inlineComment,
   onSend,
   sendSurfaceId,
   getSendCompletionGeneration,
@@ -203,9 +210,13 @@ export function MobileNativeChatComposer({
   const filesUploading = files.some((file) => file.path === null)
   const micLive = micActive || micStarting === true || micProcessing === true
   // An attachment alone is a valid send (desktop parity), so it rides even with no text.
+  const commentsCanSend = !editSession && hasComments && goal.chip === null
   // Saving an emptied edit deletes its message.
   const canSend =
-    (editSession !== undefined || value.trim().length > 0 || attachmentCount > 0) &&
+    (editSession !== undefined ||
+      value.trim().length > 0 ||
+      attachmentCount > 0 ||
+      commentsCanSend) &&
     !disabled &&
     !sendDisabled &&
     !sending &&
@@ -272,6 +283,7 @@ export function MobileNativeChatComposer({
     !editSession &&
     value === '' &&
     attachmentCount === 0 &&
+    !commentsCanSend &&
     !isAttaching &&
     !micLive &&
     suggestions.length === 0
@@ -351,7 +363,12 @@ export function MobileNativeChatComposer({
                   if (readOnly || menu.submit()) {
                     return
                   }
-                  if (editSession || value.trim() !== '' || attachmentCount > 0) {
+                  if (
+                    editSession ||
+                    value.trim() !== '' ||
+                    attachmentCount > 0 ||
+                    commentsCanSend
+                  ) {
                     if (queuesAlt) {
                       steerChord.hold.spend()
                     }
@@ -416,6 +433,7 @@ export function MobileNativeChatComposer({
                 <MobileNativeChatComposerSendSlot
                   {...{ value, draftScopeKey, attachmentCount, followUp, canSend, sending, stop }}
                   {...{ mic, micLive, sendDisabled, steerChord, steerHead: headChord }}
+                  hasComments={commentsCanSend}
                   attaching={isAttaching || filesUploading || micLive}
                   onSend={(intent, keepFocus) => void handleSend(intent, keepFocus)}
                   onWidth={collapse.onSlotWidth}
@@ -428,7 +446,7 @@ export function MobileNativeChatComposer({
       </View>
     </View>
   )
-  return (
+  const composer = (
     <MobileNativeChatComposerAllocation
       anchorRef={groupRef}
       fieldRef={fieldRef}
@@ -436,5 +454,22 @@ export function MobileNativeChatComposer({
     >
       {content}
     </MobileNativeChatComposerAllocation>
+  )
+  if (!inlineComment || editSession || readOnly) {
+    return composer
+  }
+  return (
+    <MobileInlineComment
+      key={inlineComment.scope}
+      comment={inlineComment}
+      offline={offline || disabled}
+      onQuote={(passage) => {
+        onChangeText(
+          hidden.stripEdit(value, appendNativeChatQuote(value, formatNativeChatQuote(passage)))
+        )
+      }}
+    >
+      {composer}
+    </MobileInlineComment>
   )
 }
