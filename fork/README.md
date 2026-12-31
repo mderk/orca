@@ -6,6 +6,17 @@ This directory belongs to the integration branch. Keep upstream feature branches
 
 The fork sync workflow proposes a stable upstream release. Review its diff and any conflicts, merge it into integration and check the resulting commit before building. A branch update never grants permission to sign new code.
 
+GitHub checks at minute 17 of each hour. A scheduled run can be delayed. For a missed release, dispatch `fork-sync.yml` on `integration` with `preview=false`. The workflow keeps one open update PR and preserves the fork's workflow directory.
+
+### Preparing an update locally
+
+The local Codex schedule is separate from GitHub Actions. It needs the Mac and access to this checkout. Work on the fork's proposal in an isolated worktree. Leave the user's working tree and feature branches alone.
+
+1. Verify the PR owner, target, original proposal tree and both upstream release parents. Compare the release tags against the upstream repository. Stop if a tag moved or the proposal contains unrelated changes.
+2. Use the previous release as the explicit merge base. The two releases may have other common ancestors. Preserve the exact workflow tree from integration. Review changes to build scripts and dependencies before running them.
+3. Check mobile selection, dictation preferences, terminal submission, session isolation and installer compatibility as applicable. Run the repository's changed checks against the proposal before pushing a resolution. Recheck both PR refs and required checks before merging. Never force-push.
+4. Record the reviewed commit, verification results and any blockers locally. Prepare unsigned inputs where possible. Wait for signing approval before running the signing or staging commands below. Keep installation, service restarts and APK delivery separate from preparation.
+
 The build machine uses an ignored `.local/mderk/env.zsh` for `FORK_DISPLAY_NAME` (the installed app name), `ANDROID_HOME`, `JAVA_HOME` and PATH. Its pinned Node, pnpm and Bun tools live under `.local/mderk/toolchain`. Use a display name matching `Orca [A-Za-z0-9-]+`. The Intel Mac build requires Xcode, GitHub CLI access to upstream assets and Python 3 at `/usr/local/bin/python3`. Android uses JDK 17 and Android SDK build tools 36.0.0.
 
 ## Mac
