@@ -20,13 +20,8 @@ if (
 ):
     raise SystemExit("Unexpected package directory")
 before = json.loads((root / "orca-runtime.json").read_bytes())["pid"]
-daemon = json.loads((root / "daemon/daemon-v75.pid").read_bytes())["pid"]
-if (
-    not isinstance(before, int)
-    or not isinstance(daemon, int)
-    or min(before, daemon) < 2
-):
-    raise SystemExit("Invalid application or daemon PID")
+if type(before) is not int or before < 2:
+    raise SystemExit("Invalid application PID")
 env = {
     "HOME": str(home),
     "USER": os.environ["USER"],
@@ -98,7 +93,7 @@ def terminal_hosts():
         )
         require(f"n{endpoint}" in files.splitlines(), "Terminal host socket mismatch")
         hosts[path.name] = (pid, binary)
-    require("pty-host-v2.pid" in hosts, "Expected active v75 terminal host")
+    require("pty-host-v2.pid" in hosts, "Expected active terminal host v2")
     return hosts
 
 
@@ -172,11 +167,17 @@ require(
 new = log / "development" / fork.name
 prev = new.parent.parent / "previous" / fork.name
 require(running(before) == str(fork / "Contents/MacOS" / fork.stem), "wrong app")
+installed = info(fork / "Contents/Resources/orca-local-build.json")
+protocol = installed["daemonProtocolVersion"]
+require(type(protocol) is int and protocol in (75, 77), "Unsupported daemon protocol")
+daemon_path = root / "daemon" / f"daemon-v{protocol}.pid"
+daemon = info(daemon_path)["pid"]
+require(type(daemon) is int and daemon > 1, "Invalid daemon PID")
 require(
     info(root / "orca-runtime.json")["pid"] == before and daemon_status(),
     "current profile changed",
 )
-require(info(root / "daemon/daemon-v75.pid")["pid"] == daemon, "daemon changed")
+require(info(daemon_path)["pid"] == daemon, "daemon changed")
 require(
     not prev.exists() and new.is_dir() and not new.is_symlink(),
     "unexpected upgrade paths",
@@ -184,7 +185,7 @@ require(
 require(new.stat().st_dev == fork.stat().st_dev, "different volumes")
 meta = info(new / "Contents/Resources/orca-local-build.json")
 require(
-    meta["daemonProtocolVersion"] == 75 and meta["appId"] == "io.github.mderk.orca",
+    meta["daemonProtocolVersion"] == protocol and meta["appId"] == "io.github.mderk.orca",
     "wrong local build",
 )
 require(

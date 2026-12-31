@@ -173,9 +173,7 @@ export async function pasteTerminalComment(
         ? 0
         : countMatches(await readUserPrompts(runtime, target.sessionId, false), attachment)
     // Codex can be running at its prompt without a title status. Use the same gate as Add to chat.
-    const readiness = await getTerminalAgentSendReadiness(runtime, terminal.handle, {
-      allowLegacyFallback: false
-    })
+    const readiness = await getTerminalAgentSendReadiness(runtime, terminal.handle)
     if (readiness.status !== 'sendable') {
       return { status: 'refused' }
     }
