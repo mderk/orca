@@ -81,12 +81,7 @@ export const TERMINAL_CLAUDE_AGENT_VIEW_METHODS = [
         return empty
       }
       const current = () => agentHookServer.claudeAgentViews.chatTarget(paneKey, sessionId)
-      const names = new Map(
-        (row.subagents ?? []).map((agent) => [
-          agent.id,
-          agent.description || agent.agentType || agent.id
-        ])
-      )
+      const live = new Map((row.subagents ?? []).map((agent) => [agent.id, agent]))
       const parent = row.providerSession?.transcriptPath
       const page =
         parent && !row.connectionId
@@ -102,13 +97,14 @@ export const TERMINAL_CLAUDE_AGENT_VIEW_METHODS = [
       const target = current()
       const ids = new Set([
         ...(target?.agentId ? [target.agentId] : []),
-        ...names.keys(),
+        ...live.keys(),
         ...(page?.ids ?? [])
       ])
+      const finished = (id: string) => !live.has(id) && page?.info.get(id)?.finished === true
       if (
         switchFrom &&
         target?.observation === switchFrom &&
-        (!agentId || (page?.history && ids.has(agentId)))
+        (!agentId || (page?.history && ids.has(agentId) && !finished(agentId)))
       ) {
         await switchView(
           {
@@ -126,7 +122,15 @@ export const TERMINAL_CLAUDE_AGENT_VIEW_METHODS = [
         agents: [...ids]
           .filter((id) => /^[\w-]{1,64}$/.test(id))
           .slice(0, 64)
-          .map((id) => ({ id, name: (names.get(id) ?? id).slice(0, 120) })),
+          .map((id) => {
+            const child = live.get(id)
+            const name = child?.description || page?.info.get(id)?.name || child?.agentType || id
+            return {
+              id,
+              name: name.slice(0, 120),
+              ...(finished(id) ? { finished: true as const } : {})
+            }
+          }),
         history: page?.history ?? null,
         before: page?.before ?? null
       }

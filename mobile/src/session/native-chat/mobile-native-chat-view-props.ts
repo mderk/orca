@@ -94,6 +94,7 @@ export type MobileNativeChatViewProps = MobileNativeChatSendProps &
     onRemoveAttachment?: (id: string) => void
     isAttaching?: boolean
     inputLockReason?: MobileNativeChatInputLockReason | null
+    recipientPaused?: boolean
     /** Why a `disconnected` lock holds: which host is out, and Reconnect when it can help. */
     hostOutage?: ComponentProps<typeof MobileNativeChatInputLockStatus>['hostOutage']
     // Report send failures here only while mounted; the route uses a toast otherwise.

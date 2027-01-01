@@ -399,6 +399,9 @@ export function MobileNativeChatOverlayContent({
                       onMicPressIn={onMicPressIn}
                       onMicPressOut={onMicPressOut}
                       inputLockReason={inputLockReason}
+                      recipientPaused={
+                        picker?.finished || (connected && !!picker && !picker.target)
+                      }
                       hostOutage={hostOutage}
                       sendErrorMessage={
                         continueFailed
