@@ -88,6 +88,22 @@ export type MobileNativeChatMessageSend = {
   ) => Promise<MobileNativeChatSendOutcome>
 }
 
+function mismatchedClaudeRecipient(
+  agent: string | null,
+  handle: string,
+  origin: MobileNativeChatSendOrigin,
+  claudeTarget: ClaudeChatTarget | null | undefined,
+  claudeTerminal: string | null | undefined
+) {
+  return (
+    (agent === 'claude' || claudeTarget !== undefined) &&
+    (agent !== 'claude' ||
+      !claudeTarget ||
+      claudeTerminal !== handle ||
+      origin.pendingKey !== origin.draftKey + '\0' + claudeTarget.sessionId)
+  )
+}
+
 export function useMobileNativeChatMessageSend(args: {
   client: RpcClient | null
   claudeTarget?: ClaudeChatTarget | null
@@ -163,13 +179,7 @@ export function useMobileNativeChatMessageSend(args: {
         onSendError(sendCopy.messageNotSentDisconnectedText())
         return 'rejected'
       }
-      if (
-        (agent === 'claude' || claudeTarget !== undefined) &&
-        (agent !== 'claude' ||
-          !claudeTarget ||
-          claudeTerminal !== handle ||
-          origin.pendingKey !== origin.draftKey + '\0' + claudeTarget.sessionId)
-      ) {
+      if (mismatchedClaudeRecipient(agent, handle, origin, claudeTarget, claudeTerminal)) {
         onSendError(sendCopy.messageNotSentText())
         return 'rejected'
       }

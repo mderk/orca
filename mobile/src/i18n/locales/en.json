@@ -5604,6 +5604,17 @@
       "missing": "Could not find the original passage. Your comment was kept.",
       "selectionHint": "Hold a word, then drag the handles to select text.",
       "selectPassage": "Select a passage"
+    },
+    "claudeRecipient": {
+      "main": "Main chat",
+      "active": "In terminal",
+      "finished": "Finished · History only",
+      "unavailable": "Cannot verify recipient. Tap to retry.",
+      "mismatch": "Send paused. In terminal",
+      "missing": "History unavailable",
+      "title": "Claude recipient",
+      "checking": "Checking recipient…",
+      "hint": "Choosing a live chat switches the Claude terminal. Finished agents open for reading only."
     }
   },
   "sourceControl": {
