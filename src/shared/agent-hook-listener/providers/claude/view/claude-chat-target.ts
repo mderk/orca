@@ -10,7 +10,15 @@ export type ClaudeChatTarget = z.infer<typeof claudeChatTarget>
 
 export const claudeChatSnapshot = z.object({
   target: claudeChatTarget.nullable(),
-  agents: z.array(z.object({ id: claudeChildId, name: z.string().max(120) })).max(64),
+  agents: z
+    .array(
+      z.object({
+        id: claudeChildId,
+        name: z.string().max(120),
+        finished: z.literal(true).optional()
+      })
+    )
+    .max(64),
   history: z
     .array(
       z.object({

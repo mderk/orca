@@ -187,6 +187,7 @@ export function useMobileClaudeTarget(
     return null
   }
   const current = connected && page?.target?.sessionId === sessionId ? page.target : null
+  const finished = page?.agents.some((agent) => agent.id === agentId && agent.finished) ?? false
   const session: MobileNativeChatSession = {
     messages,
     status: !page ? 'loading' : page.history ? 'ready' : 'error',
@@ -203,16 +204,20 @@ export function useMobileClaudeTarget(
     terminal,
     agentId,
     current,
+    finished,
     agents: page?.agents ?? [],
     loading: !page && connected,
     target:
-      current?.agentId === agentId && (!agentId || (page?.history && !page.failed))
+      !finished && current?.agentId === agentId && (!agentId || (page?.history && !page.failed))
         ? current
         : null,
     select: (id: string | null) => {
       const next = { scope, agentId: id }
       switchRequest.current =
-        client && current && current.agentId !== id
+        client &&
+        current &&
+        current.agentId !== id &&
+        !page?.agents.some((agent) => agent.id === id && agent.finished)
           ? { selection: next, client, observation: current.observation }
           : null
       setSelection(next)

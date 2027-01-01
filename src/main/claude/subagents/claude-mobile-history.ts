@@ -2,9 +2,11 @@ import { constants } from 'node:fs'
 import { open, opendir, realpath } from 'node:fs/promises'
 import { basename, dirname } from 'node:path'
 import {
+  claudeSubagentMetadataPath,
   claudeSubagentTranscriptPath,
   isLocalClaudeTranscriptPath
 } from '#shared/agent-hook-listener/providers/claude/transcripts/claude-subagent-transcript-path'
+import { readClaudeSubagentNameOrDescription } from '#shared/agent-hook-listener/providers/claude/lifecycle/claude-subagent-label'
 import { unwrapClaudePastedContent } from '#shared/agent-hook-listener/providers/claude/transcripts/claude-pasted-content'
 import type { ClaudeChatSnapshot } from '#shared/agent-hook-listener/providers/claude/view/claude-chat-target'
 import { asRecord } from '../../ai-vault/parsing/session-record-fields'
@@ -71,13 +73,41 @@ function decode(line: string, sessionId: string, agentId: string): Row | null {
   }
 }
 
+type ChildInfo = { name?: string; finished: boolean }
+
+async function readChildInfo(parent: string, id: string): Promise<ChildInfo | null> {
+  const file = claudeSubagentMetadataPath(parent, id)
+  if (!file || (await realpath(file)) !== file) {
+    return null
+  }
+  const handle = await open(
+    file,
+    constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0)
+  )
+  try {
+    const stat = await handle.stat()
+    if (!stat.isFile() || stat.nlink !== 1 || stat.size > 64 * 1024) {
+      return null
+    }
+    const data = Buffer.alloc(stat.size)
+    const { bytesRead } = await handle.read(data, 0, data.length, 0)
+    const meta = asRecord(JSON.parse(data.toString('utf8', 0, bytesRead)))
+    return meta
+      ? { name: readClaudeSubagentNameOrDescription(meta), finished: meta.finished === true }
+      : null
+  } finally {
+    await handle.close()
+  }
+}
+
 export async function claudeMobileHistory(
   parent: string,
   sessionId: string,
   agentId: string | null,
   before?: number
 ) {
-  const absent = { ids: [] as string[], history: null, before: null }
+  const info = new Map<string, ChildInfo>()
+  const absent = { ids: [] as string[], info, history: null, before: null }
   if (!isLocalClaudeTranscriptPath(parent) || basename(parent) !== `${sessionId}.jsonl`) {
     return absent
   }
@@ -98,6 +128,13 @@ export async function claudeMobileHistory(
     }
     if (ids.length === 64) {
       break
+    }
+  }
+  // Completed agents can outlive the live hook roster in the session's transcript directory.
+  for (const id of ids) {
+    const child = await readChildInfo(parent, id).catch(() => null)
+    if (child) {
+      info.set(id, child)
     }
   }
   if (!agentId) {
@@ -140,6 +177,7 @@ export async function claudeMobileHistory(
     const offset = start + cursor + 1
     return {
       ids,
+      info,
       history: history.toReversed(),
       before: offset > 0 && offset < end ? offset : null
     }

@@ -19,6 +19,7 @@ export function useMobileChatDelivery(
     draftKey,
     pending,
     status,
+    recipientPaused = false,
     pickedTargetSelection
   } = props
   const { onStructuredSendSettled, sendWithPin } = tail
@@ -45,7 +46,7 @@ export function useMobileChatDelivery(
   const offlineQueue = useMobileNativeChatOfflineQueue({
     scope: draftKey,
     inputLockReason: inputLockReason ?? null,
-    held: member || (structuredActivityUi ? status !== 'ready' : waitingOnYou),
+    held: member || recipientPaused || (structuredActivityUi ? status !== 'ready' : waitingOnYou),
     send: sendToHost,
     readTargetSelection: useCallback(() => pickedTargetSelection, [pickedTargetSelection])
   })
@@ -53,16 +54,19 @@ export function useMobileChatDelivery(
   const sendMessage = member ? sendToHost : offlineQueue.send
   const handleSend = useCallback(
     async (...send: Parameters<typeof onSend>): Promise<boolean> => {
+      if (recipientPaused) {
+        return false
+      }
       // Retire the previous notice before this action can report a new one.
       onClearSendError?.()
       return sendWithPin(() => sendMessage(...send))
     },
-    [sendMessage, onClearSendError, sendWithPin]
+    [sendMessage, onClearSendError, sendWithPin, recipientPaused]
   )
 
   const delivery = useMobileNativeChatRefusedSends({
     pending,
-    send: waitingOnYou || offlineQueue.composerLock.disabled ? null : handleSend,
+    send: waitingOnYou || recipientPaused || offlineQueue.composerLock.disabled ? null : handleSend,
     withdraw: onWithdrawPending
   })
 

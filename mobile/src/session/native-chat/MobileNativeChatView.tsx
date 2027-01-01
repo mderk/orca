@@ -227,7 +227,7 @@ export function MobileNativeChatView(props: Props): React.JSX.Element {
     member,
     offlineQueue,
     questionAnswer,
-    sendBlocked: botPaused || (!structuredActivityUi && hasPrompt)
+    sendBlocked: botPaused || props.recipientPaused === true || (!structuredActivityUi && hasPrompt)
   })
   const loadEarlier = useCallback(() => onLoadEarlier?.(), [onLoadEarlier])
   const loadEarlierNearTop = hasMore && olderPages === 'idle' ? loadEarlier : undefined

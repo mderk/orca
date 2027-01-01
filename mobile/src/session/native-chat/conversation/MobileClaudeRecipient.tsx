@@ -17,17 +17,20 @@ export function MobileClaudeRecipient({
   const t = useMobileTranslation()
   const styles = useThemedStyles(sheet)
   const colors = useMobileColors()
-  const { agents, current, target, agentId, loading } = picker
+  const { agents, current, target, agentId, loading, finished } = picker
   const main = t('chat.claudeRecipient.main', 'Main chat')
   const name = (id: string | null) => (id ? (agents.find((a) => a.id === id)?.name ?? id) : main)
   const listening = t('chat.claudeRecipient.active', 'In terminal')
-  const warning = !current
-    ? t('chat.claudeRecipient.unavailable', 'Cannot verify recipient. Tap to retry.')
-    : current.agentId !== agentId
-      ? t('chat.claudeRecipient.mismatch', 'Send paused. In terminal') +
-        ' · ' +
-        name(current.agentId)
-      : t('chat.claudeRecipient.missing', 'History unavailable')
+  const historyOnly = t('chat.claudeRecipient.finished', 'Finished · History only')
+  const warning = finished
+    ? historyOnly
+    : !current
+      ? t('chat.claudeRecipient.unavailable', 'Cannot verify recipient. Tap to retry.')
+      : current.agentId !== agentId
+        ? t('chat.claudeRecipient.mismatch', 'Send paused. In terminal') +
+          ' · ' +
+          name(current.agentId)
+        : t('chat.claudeRecipient.missing', 'History unavailable')
   const title = t('chat.claudeRecipient.title', 'Claude recipient')
   const label = loading ? t('chat.claudeRecipient.checking', 'Checking recipient…') : name(agentId)
   return (
@@ -54,15 +57,15 @@ export function MobileClaudeRecipient({
         title={title}
         message={t(
           'chat.claudeRecipient.hint',
-          'Choosing a chat also switches the Claude terminal. Each chat keeps its own draft.'
+          'Choosing a live chat switches the Claude terminal. Finished agents open for reading only.'
         )}
         onClose={() => setOpen(false)}
-        actions={[{ id: null, name: main }, ...agents].map((a) => ({
+        actions={[{ id: null, name: main, finished: false }, ...agents].map((a) => ({
           id: a.id ?? '__main__',
           label: a.name,
           icon: a.id ? Bot : MessagesSquare,
           checked: a.id === agentId,
-          status: a.id === current?.agentId ? listening : undefined,
+          status: a.finished ? historyOnly : a.id === current?.agentId ? listening : undefined,
           onPress: () => picker.select(a.id)
         }))}
       />
