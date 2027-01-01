@@ -1,3 +1,4 @@
+import { useMobileClaudeTarget } from './conversation/use-mobile-claude-target'
 import { asyncQuestionSourceScope } from '#shared/native-chat/input/native-chat-ask'
 import { useCallback, useLayoutEffect, useMemo, useRef, type MutableRefObject } from 'react'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
@@ -27,6 +28,7 @@ import {
 import { useMobileNativeChatCiResultLines } from './preferences/use-mobile-native-chat-ci-result-lines'
 
 type ControllerArgs = Parameters<typeof useMobileNativeChatActiveResolution>[0] & {
+  activeHandle?: string | null
   botChat?: boolean
   itemLink?: Parameters<typeof useMobileNativeChatSessionLane>[0]['itemLink']
   client: RpcClient | null
@@ -63,15 +65,29 @@ export function useMobileNativeChatController(args: ControllerArgs): MobileNativ
     isTabChatView,
     sessionViewReady,
     setTabView,
-    nativeChatStatus,
+    nativeChatStatus: rootStatus,
     showNativeChat,
     showNativeChatRef,
     sourceIdentity,
-    streamIdentity,
+    streamIdentity: rootStream,
     toggleTabChatView
   } = useMobileNativeChatActiveResolution(args)
 
-  const scopeKey = mobileNativeChatScopeKey(hostId, worktreeId, activeSessionTabId)
+  const picker = useMobileClaudeTarget(
+    client,
+    rootStream,
+    args.activeHandle === undefined ? activeHandleRef.current : args.activeHandle,
+    !activeChatStructured && activeChatAgent === 'claude' ? activeChatSessionId : null,
+    connState === 'connected'
+  )
+  const child = picker?.agentId
+  const streamIdentity = child ? rootStream + '\0' + child : rootStream
+  const nativeChatStatus = child ? null : rootStatus
+  const draftTab =
+    child && activeSessionTabId
+      ? activeSessionTabId + ':claude:' + activeChatSessionId + ':' + child
+      : activeSessionTabId
+  const scopeKey = mobileNativeChatScopeKey(hostId, worktreeId, draftTab)
   useClaimTerminalAskDraft(
     showNativeChat ? null : scopeKey,
     !showNativeChat && connState === 'connected' && activeSessionTab?.type === 'terminal'
@@ -92,7 +108,8 @@ export function useMobileNativeChatController(args: ControllerArgs): MobileNativ
     appendComposerTextRef,
     onActionResolved: onSendResolved
   })
-  const { structuredSession: structuredNativeChat, session: nativeChatSession } = nativeChatLane
+  const { structuredSession: structuredNativeChat, session: mainSession } = nativeChatLane
+  const nativeChatSession = picker?.agentId ? picker.session : mainSession
   // CI result lines come only from structured sessions' journals, so a terminal chat reads nothing.
   const readsCiLines = showNativeChat && activeChatStructured
   const showsCiResultLines = useMobileNativeChatCiResultLines(args.pairedHostClient, readsCiLines)
@@ -115,11 +132,11 @@ export function useMobileNativeChatController(args: ControllerArgs): MobileNativ
   } = useMobileNativeChatDrafts({
     hostId,
     worktreeId,
-    tabId: activeSessionTabId,
+    tabId: draftTab,
     sessionId: activeChatSessionId,
     messages: nativeChatSession.messages,
-    launchDraft: activeSessionTab?.launchDraft ?? null,
-    launchDraftCreatedAt: activeSessionTab?.launchDraftCreatedAt ?? null,
+    launchDraft: child ? null : (activeSessionTab?.launchDraft ?? null),
+    launchDraftCreatedAt: child ? null : (activeSessionTab?.launchDraftCreatedAt ?? null),
     // Off-chat null would look like host retraction and permanently decline launch prefill; preserve the draft plus visibility.
     chatActive: showNativeChat,
     transcriptLoading: nativeChatSession.transcriptLoading,
@@ -135,7 +152,7 @@ export function useMobileNativeChatController(args: ControllerArgs): MobileNativ
 
   const { stop: handleNativeChatStop, ...bridgePromptWrites } = useMobileBridgeChatPromptWrites({
     client,
-    enabled: inputSendable && !activeChatStructured,
+    enabled: inputSendable && !activeChatStructured && !child && (!picker || !!picker.target),
     handleRef: activeHandleRef,
     deviceTokenRef,
     agentRef: activeChatAgentRef,
@@ -145,7 +162,7 @@ export function useMobileNativeChatController(args: ControllerArgs): MobileNativ
   })
 
   const { hasPromptCard, ...prompts } = useMobileNativeChatPromptController({
-    enabled: activeChatStructured || activeChatResolution != null,
+    enabled: !child && (activeChatStructured || activeChatResolution != null),
     structured: activeChatStructured ? structuredNativeChat : null,
     status: nativeChatStatus,
     session: nativeChatSession,
@@ -222,6 +239,8 @@ export function useMobileNativeChatController(args: ControllerArgs): MobileNativ
     sendWithOutcome: handleNativeChatSendWithOutcome,
     dispatchCommand: handleNativeChatDispatchCommand
   } = useMobileNativeChatMessageSend({
+    claudeTarget: picker?.target,
+    claudeTerminal: picker?.terminal,
     client,
     enabled: inputSendable && !activeChatStructured,
     handleRef: activeHandleRef,
@@ -289,6 +308,7 @@ export function useMobileNativeChatController(args: ControllerArgs): MobileNativ
   }, [appendComposerText, recordNativeChatSessionOptionCommand])
 
   return {
+    claudeTargetPicker: picker,
     reportQueuedEditError: onSendError,
     chatComposerScopeKey: scopeKey,
     sessionViewReady,
@@ -341,9 +361,11 @@ export function useMobileNativeChatController(args: ControllerArgs): MobileNativ
     nativeChatReceipts: activeChatStructured ? structuredNativeChat.receipts : null,
     nativeChatActionablePromptIds: structuredNativeChat.actionablePromptIds,
     nativeChatCommandRefusalCauses: structuredNativeChat.commandRefusalCauses,
-    nativeChatCanStop: activeChatStructured ? structuredNativeChat.canStop : terminalTurn.isWorking,
+    nativeChatCanStop: activeChatStructured
+      ? structuredNativeChat.canStop
+      : !child && terminalTurn.isWorking,
     nativeChatSendFollowUp: activeChatStructured ? structuredNativeChat.sendFollowUp : null,
-    nativeChatStreamingText: terminalTurn.streamingText,
+    nativeChatStreamingText: child ? undefined : terminalTurn.streamingText,
     ...prompts,
     handleNativeChatStop: activeChatStructured ? structuredNativeChat.cancel : terminalTurn.stop,
     nativeChatQueued: structuredNativeChat.queued,

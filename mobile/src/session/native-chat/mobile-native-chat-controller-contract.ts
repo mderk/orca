@@ -1,3 +1,4 @@
+import type { useMobileClaudeTarget } from './conversation/use-mobile-claude-target'
 import type { TerminalAskWait } from './input/prompts/mobile-native-chat-prompt-drafts'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
 import type { StructuredAgentSessionTargetSelection } from '#shared/agent-session/requests/structured-agent-session-send-mutation'
@@ -48,6 +49,7 @@ import type { MobileChatAttentionRead } from './status/use-mobile-chat-attention
 import type { MobileNativeChatUsageLimit } from './status/use-mobile-native-chat-usage-limit'
 
 export type MobileNativeChatController = {
+  claudeTargetPicker?: ReturnType<typeof useMobileClaudeTarget>
   sessionViewReady: boolean
   isTabChatView: (tabId: string) => boolean
   setTabView: (tabId: string, view: MobileSessionView) => void

@@ -1,3 +1,4 @@
+import { agentHookServer } from '../../../../agent-hooks/server/agent-hook-server'
 import {
   isTerminalInputPaused,
   TerminalInputPausedError
@@ -186,6 +187,7 @@ export const TERMINAL_SEND_METHODS = [
         const mobileFloorClaim: MobileInputFloorClaimHolder = { current: null }
         const beforeWrite =
           assertSequenceBinding ||
+          params.claudeTarget ||
           params.requireCodexComposer ||
           assertSendPreconditions ||
           assertStartupDialogCurrent ||
@@ -201,6 +203,23 @@ export const TERMINAL_SEND_METHODS = [
                   assertTerminalSendExactPtyBinding(runtime, params.terminal, ptyId)
                 }
                 assertSequenceBinding?.(ptyId)
+                if (params.claudeTarget) {
+                  const expected = params.claudeTarget
+                  const pane = runtime.parts.records.getLiveTerminalPaneKey(params.terminal)
+                  const target =
+                    pane && agentHookServer.claudeAgentViews.chatTarget(pane, expected.sessionId)
+                  if (
+                    !ptyId ||
+                    ptyId !== leaf?.ptyId ||
+                    !target ||
+                    target.agentId !== expected.agentId ||
+                    target.observation !== expected.observation ||
+                    runtime.parts.agents.getPaneTerminalAgent(ptyId) !== 'claude'
+                  ) {
+                    throw new Error('terminal_guard_not_writable')
+                  }
+                  assertTerminalSendExactPtyBinding(runtime, params.terminal, ptyId)
+                }
                 assertStartupDialogCurrent?.(ptyId)
                 if (orchestrationMutation && params.agentPrompt === true) {
                   markMutationEffectPossible?.()

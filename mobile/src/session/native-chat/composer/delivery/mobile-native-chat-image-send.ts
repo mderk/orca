@@ -1,3 +1,4 @@
+import type { ClaudeChatTarget } from '#shared/agent-hook-listener/providers/claude/view/claude-chat-target'
 import { agentImagePasteWrites } from '#shared/native-chat/input/composer/agent-image-paste'
 import { agentImagePastePath } from '#shared/native-chat/input/composer/agent-image-paste-path'
 import { buildNativeChatImagePasteBytes } from '#shared/native-chat/input/composer/native-chat-paste-bytes'
@@ -15,6 +16,7 @@ export const MOBILE_NATIVE_CHAT_IMAGE_SETTLE_MS = 300
 type MobileTerminalClient = { id: string; type: 'mobile' }
 
 type PasteImagesArgs = {
+  readonly claudeTarget?: ClaudeChatTarget
   readonly agent?: string | null
   readonly client: MobileNativeChatRpcSender
   readonly terminal: string
@@ -32,6 +34,7 @@ type PasteImagesArgs = {
 export async function pasteMobileNativeChatImagePaths({
   client,
   agent,
+  claudeTarget,
   terminal,
   deviceToken,
   imagePaths,
@@ -75,6 +78,7 @@ export async function pasteMobileNativeChatImagePaths({
         terminal,
         text,
         enter: false,
+        ...(claudeTarget ? { claudeTarget } : {}),
         ...(agent === 'codex' ? { requireCodexComposer: true as const } : {}),
         ...clientField
       },

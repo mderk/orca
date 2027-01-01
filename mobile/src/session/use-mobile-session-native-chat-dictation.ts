@@ -66,9 +66,9 @@ export function useMobileSessionNativeChatDictation(
       noteExplicitTerminalOpen({ ...scope, nativeChat, subscriptions }, h, { intent: 'user' })
     }
   }, [])
-  const nativeChatScopeKey = mobileNativeChatScopeKey(hostId, worktreeId, activeSessionTabId)
+
   const nativeChatSendError = useMobileNativeChatSendError({
-    scopeKey: nativeChatScopeKey,
+    scopeKey: mobileNativeChatScopeKey(hostId, worktreeId, activeSessionTabId),
     showToast
   })
   const nativeChatReadability = useMobileNativeChatReadability(client, worktreeId)
@@ -104,6 +104,7 @@ export function useMobileSessionNativeChatDictation(
     worktreeId,
     activeSessionTab,
     activeSessionTabId,
+    activeHandle,
     activeHandleRef,
     deviceTokenRef,
     nativeChatTranscriptIsLocalReadable,
@@ -126,6 +127,7 @@ export function useMobileSessionNativeChatDictation(
     connState,
     nativeChatInputLockReason
   )
+  const nativeChatScopeKey = nativeChatController.chatDraftKey
   const routeKey = nativeChatScopeKey ?? `${hostId}\0${worktreeId}`
   const getSendCompletionGeneration = useMobileSendCompletionGeneration({
     onBlur: resetLiveInputFocus,

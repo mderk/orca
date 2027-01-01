@@ -1,3 +1,4 @@
+import { MobileClaudeRecipient } from './conversation/MobileClaudeRecipient'
 import { MobileNativeChatLiveSheetProvider } from './input/live-rail/mobile-native-chat-live-sheet-context'
 import { MobileNativeChatLaunchedTasksProvider } from './transcript/tool-results/mobile-native-chat-launched-tasks'
 import type { ChatAccountSignIn } from '../../accounts/sign-in/use-chat-account-sign-in'
@@ -123,6 +124,7 @@ export function MobileNativeChatOverlayContent({
   accountSignIn,
   onToast
 }: MobileNativeChatOverlayProps): React.JSX.Element {
+  const picker = controller.claudeTargetPicker
   const session = controller.nativeChatSession
   const agent = controller.nativeChatAgent ?? ''
   const fullContent = useMobileNativeChatMessageDetail(
@@ -295,11 +297,13 @@ export function MobileNativeChatOverlayContent({
       <MobileMarkdownLinksContext.Provider value={markdownLinks}>
         <MobileQueuedMessageComposerContext.Provider value={queuedComposerContext}>
           <View style={styles.overlay}>
+            {picker ? <MobileClaudeRecipient key={sessionId} picker={picker} /> : null}
             <MobileNativeChatVisualContext.Provider value={visuals}>
               <MobileNativeChatRootItemSourceContext.Provider value={detailSource}>
                 <MobileNativeChatReplyRevealsContext.Provider value={replyReveals}>
                   <MobileNativeChatNoticeContext.Provider value={noticeView}>
                     <MobileNativeChatView
+                      key={picker?.agentId ? sendSurfaceId : undefined}
                       itemNavigation={session.itemNavigation}
                       messages={session.messages}
                       folded={folded}

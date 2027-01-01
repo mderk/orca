@@ -1449,6 +1449,7 @@ export const DECLARED_RPC_CALLERS: Readonly<Record<string, RpcMethodCallers>> = 
   'terminal.adoptOrphans': CALLERS_30,
   'terminal.agentId': CALLERS_11,
   'terminal.agentStatus': CALLERS_9,
+  'terminal.claudeChat': CALLERS_1,
   'terminal.clearBuffer': CALLERS_9,
   'terminal.close': CALLERS_9,
   'terminal.closeAll': CALLERS_9,

@@ -1,3 +1,4 @@
+import type { ClaudeChatTarget } from '#shared/agent-hook-listener/providers/claude/view/claude-chat-target'
 import { useCallback, type MutableRefObject } from 'react'
 import type { RpcClient } from '../../../../transport/rpc/rpc-client-contract'
 import {
@@ -89,6 +90,8 @@ export type MobileNativeChatMessageSend = {
 
 export function useMobileNativeChatMessageSend(args: {
   client: RpcClient | null
+  claudeTarget?: ClaudeChatTarget | null
+  claudeTerminal?: string | null
   enabled: boolean
   handleRef: MutableRefObject<string | null>
   deviceTokenRef: MutableRefObject<string | null>
@@ -122,6 +125,8 @@ export function useMobileNativeChatMessageSend(args: {
   const {
     client,
     enabled,
+    claudeTarget,
+    claudeTerminal,
     handleRef,
     deviceTokenRef,
     agentRef,
@@ -158,6 +163,17 @@ export function useMobileNativeChatMessageSend(args: {
         onSendError(sendCopy.messageNotSentDisconnectedText())
         return 'rejected'
       }
+      if (
+        (agent === 'claude' || claudeTarget !== undefined) &&
+        (agent !== 'claude' ||
+          !claudeTarget ||
+          claudeTerminal !== handle ||
+          origin.pendingKey !== origin.draftKey + '\0' + claudeTarget.sessionId)
+      ) {
+        onSendError(sendCopy.messageNotSentText())
+        return 'rejected'
+      }
+      const target = claudeTarget ?? undefined
       const deadline = sharedDeadline ?? openMobileNativeChatSendBudget()
       // A picked skill leading the draft is chat, as on desktop; read it before the clear forgets it.
       const owner = nativeChatSendTextOwner(intent, syncComposer ? restoreRejectedDraft : null)
@@ -191,7 +207,7 @@ export function useMobileNativeChatMessageSend(args: {
         showSend(shownId, outgoingOrigin, outgoingText, images)
       }
       const refuse = (): 'rejected' => {
-        if (shownId && !intent?.fromOfflineQueue) {
+        if (shownId && !target && !intent?.fromOfflineQueue) {
           const { images: sentImages = [] } = intent?.queued ?? intent?.carried ?? {}
           refuseSend(shownId, {
             id: shownId,
@@ -219,12 +235,13 @@ export function useMobileNativeChatMessageSend(args: {
         isSlashCommandDraft(text) &&
         !images?.length
       if (intent?.pasteImages) {
-        if (!(await intent.pasteImages())) {
+        if (!(await intent.pasteImages(target))) {
           return refuse()
         }
       } else if (!images?.length) {
         // A paste an earlier send left in the prompt would ride along with this text.
         const healed = await healMobileNativeChatStaleInput({
+          claudeTarget: target,
           client,
           terminal: handle,
           deviceToken: deviceTokenRef.current,
@@ -240,6 +257,7 @@ export function useMobileNativeChatMessageSend(args: {
           ...(seededLaunchDraft ? { seededText: seededLaunchDraft.text } : {})
         })
         const cleared = await clearMobileNativeChatInput({
+          claudeTarget: target,
           client,
           terminal: handle,
           clearInput,
@@ -271,11 +289,12 @@ export function useMobileNativeChatMessageSend(args: {
             deadline
           })
         : await sendMobileNativeChatMessageWithOutcome({
+            claudeTarget: target,
             client,
             terminal: handle,
             // Codex can read a delayed Enter in the same burst as a short prompt and keep it as a newline.
             requireCodexComposer,
-            ...(requireCodexComposer ? { requireWriteSettlement: true as const } : {}),
+            ...(requireCodexComposer || target ? { requireWriteSettlement: true as const } : {}),
             text:
               requireCodexComposer && outgoingText && !isSlashCommandDraft(text)
                 ? wrapTerminalBracketedPasteText(outgoingText)
@@ -331,6 +350,8 @@ export function useMobileNativeChatMessageSend(args: {
     },
     [
       agentRef,
+      claudeTarget,
+      claudeTerminal,
       captureSendOrigin,
       clearDraftForSend,
       client,
