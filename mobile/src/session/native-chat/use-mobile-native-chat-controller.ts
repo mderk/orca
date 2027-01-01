@@ -19,7 +19,10 @@ import { useClaimTerminalAskDraft } from './input/prompts/mobile-native-chat-pro
 import { useMobileNativeChatPromptController } from './input/prompts/use-mobile-native-chat-prompt-controller'
 import { nativeChatPendingSendPlacement } from '#shared/native-chat/transcript/pending-sends/native-chat-pending-sends'
 import { agentStatusAuthorityObservedAt } from '#shared/agent-status/contracts/agent-status-freshness'
-import { mobileNativeChatScopeKey } from './conversation/mobile-native-chat-scope-key'
+import {
+  claudeAgentDraftTab,
+  mobileNativeChatScopeKey
+} from './conversation/mobile-native-chat-scope-key'
 import {
   BARE_GITHUB_REFERENCES_SWITCH,
   TURN_DIFFS_SWITCH,
@@ -72,8 +75,8 @@ function useChatRecipient(args: ControllerArgs) {
   const streamIdentity = child ? rootStream + '\0' + child : rootStream
   const nativeChatStatus = child ? null : rootStatus
   const draftTab =
-    child && activeSessionTabId
-      ? activeSessionTabId + ':claude:' + activeChatSessionId + ':' + child
+    child && activeSessionTabId && activeChatSessionId
+      ? claudeAgentDraftTab(activeSessionTabId, activeChatSessionId, child)
       : activeSessionTabId
   return {
     ...root,

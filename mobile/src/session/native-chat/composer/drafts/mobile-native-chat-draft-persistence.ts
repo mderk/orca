@@ -11,6 +11,8 @@ import { persistMirroredReadBack } from '../../../../storage/mirrored-storage-ke
 import type { MobileSessionTab } from '../../../tabs/mobile-session-tabs'
 import {
   closedTabsToKeep,
+  restoredTabFilter,
+  heldRecipientTabs,
   newDraftConversations,
   recordDraftConversations,
   rememberSavedConversations,
@@ -406,14 +408,9 @@ function moveReopened(workspace: Workspace): void {
 function restore(workspace: Workspace, value: unknown): void {
   const saved = parseSavedDrafts(value)
   rememberSavedConversations(workspace, saved)
-  const reopened = reopenedTabs(workspace)
-  const listed = workspace.retainedTabs
-  // Before the first list, nothing says a tab has gone.
-  const gone = (id: string) => !listed?.has(id) && !reopened.has(id)
-  const kept = listed ? closedTabsToKeep(workspace, tabsWithContent(saved).filter(gone)) : []
+  const live = restoredTabFilter(workspace, saved, workspace.retainedTabs)
   for (const [tabId, draft] of saved) {
-    const live = !listed || listed.has(tabId) || reopened.has(tabId) || kept.includes(tabId)
-    if (live && !workspace.closedTabs.has(tabId)) {
+    if (live(tabId) && !workspace.closedTabs.has(tabId)) {
       source?.restore(`${workspace.hostId}\0${workspace.worktreeId}\0${tabId}`, draft)
     } else if (draft.text) {
       // A late read found text that the queued retirement still needs to remove.
@@ -491,8 +488,10 @@ export function recordMobileNativeChatTabSessions(
 /** The closed tabs whose unsent text waits, leaving alone those the phone itself (`own`) still shows. */
 function closedTabsHolding(workspace: Workspace, own: readonly string[]): string[] {
   const gone = heldTabs(workspace).filter((id) => !workspace.openTabs.has(id) && !own.includes(id))
+  const children = heldRecipientTabs(workspace, own, gone)
   const scopes = gone.map((id) => `${workspace.hostId}\0${workspace.worktreeId}\0${id}`)
-  return closedTabsToKeep(workspace, tabsWithContent(liveDrafts(workspace, scopes)))
+  const content = tabsWithContent(liveDrafts(workspace, scopes))
+  return children.concat(closedTabsToKeep(workspace, content))
 }
 
 /** Gives reopened chats what was unsent under their old tab ids; returns the closed tabs whose text still waits. */

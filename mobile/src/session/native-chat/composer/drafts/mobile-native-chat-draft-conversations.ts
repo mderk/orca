@@ -1,3 +1,4 @@
+import { claudeDraftParentTab } from '../../conversation/mobile-native-chat-scope-key'
 import {
   isStructuredAgentSessionHostTabId,
   structuredAgentSessionHostTabId
@@ -138,4 +139,34 @@ export function withDraftConversation(
   return sessionId
     ? { sessionId, ...(closed === undefined ? {} : { closedAt: closed }), ...draft }
     : draft
+}
+
+// Claude recipients share a terminal tab's lifetime, but never its composer.
+export function heldRecipientTabs(
+  { openTabs }: DraftConversations,
+  own: readonly string[],
+  held: readonly string[]
+): string[] {
+  return held.filter((id) => {
+    const parent = claudeDraftParentTab(id)
+    return parent && (openTabs.has(parent) || own.includes(parent))
+  })
+}
+
+export function restoredTabFilter(
+  workspace: DraftConversations,
+  saved: ReadonlyMap<string, MobileNativeChatSavedDraft>,
+  listed: ReadonlySet<string> | null
+): (id: string) => boolean {
+  if (!listed) {
+    return () => true
+  }
+  const reopened = reopenedTabs(workspace)
+  const present = (id: string) =>
+    listed.has(id) || listed.has(claudeDraftParentTab(id) ?? '') || reopened.has(id)
+  const kept = closedTabsToKeep(
+    workspace,
+    tabsWithContent(saved).filter((id) => !present(id))
+  )
+  return (id) => present(id) || kept.includes(id)
 }
