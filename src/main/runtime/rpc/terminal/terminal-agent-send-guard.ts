@@ -1,6 +1,6 @@
 import type { OrcaRuntimeService } from '../../orca-runtime'
 import { errorMessage } from '#shared/errors/error-message'
-import { showsCodexChatComposer } from '../../terminal/wait/codex-open-menu'
+import { showsOpenCodexMenu } from '../../terminal/wait/codex-open-menu'
 
 export async function assertCodexChatComposer(
   runtime: OrcaRuntimeService,
@@ -10,11 +10,10 @@ export async function assertCodexChatComposer(
   await screens.trustedScreens.catchUp(ptyId)
   const screen = screens.trustedScreens.read(ptyId)
   if (
-    !screen ||
     agents.getPaneTerminalAgent(ptyId) !== 'codex' ||
     records.ptysById.get(ptyId)?.lastAgentStatus === 'permission' ||
-    input.terminalInputHolds.readForDelivery(ptyId, 'codex') !== null ||
-    !showsCodexChatComposer(screen, screens.readCaughtUpComposerTypedText(ptyId) !== null)
+    input.terminalInputHolds.isAwaitingUserInput(ptyId) ||
+    (screen && showsOpenCodexMenu({ lines: screen.lines, alternateScreen: true }))
   ) {
     throw new Error('terminal_guard_not_writable')
   }
