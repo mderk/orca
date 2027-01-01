@@ -1,3 +1,4 @@
+import type { ClaudeChatSnapshot } from '../../agent-hook-listener/providers/claude/view/claude-chat-target'
 import type { ClaudeAgentViewResult } from '../../agent-hook-listener/providers/claude/view/claude-agent-view-constants'
 import type { OrcaSessionAddress } from '../../agent-session/identity/orca-session-address'
 import type {
@@ -65,6 +66,7 @@ export type TerminalRpcResults = {
   'terminal.split': { split: RuntimeTerminalSplit }
   'terminal.stopExact': ExactTerminalStopResult
   'terminal.submitInput': { input: string }
+  'terminal.claudeChat': ClaudeChatSnapshot
   'terminal.viewClaudeAgent': { view: ClaudeAgentViewResult }
   'terminal.wait': { wait: RuntimeTerminalWait }
 }

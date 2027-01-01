@@ -1,3 +1,4 @@
+import type { ClaudeChatTarget } from '#shared/agent-hook-listener/providers/claude/view/claude-chat-target'
 import {
   addMobileNativeChatDraftImages,
   readMobileNativeChatDraftInputs,
@@ -202,9 +203,10 @@ export function useMobileNativeChatImageAttachments({
         }
         let inputWriteStarted = false
         // Paste paths never carry Enter; a partial one stays marked for the next send to clear.
-        const pasteImages = async (): Promise<boolean> => {
+        const pasteImages = async (claudeTarget?: ClaudeChatTarget): Promise<boolean> => {
           const seededLaunchDraft = readSeededLaunchDraft()
           const pasted = await pasteMobileNativeChatImagePaths({
+            claudeTarget,
             client,
             terminal: handle,
             agent,

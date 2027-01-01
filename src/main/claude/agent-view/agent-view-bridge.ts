@@ -78,6 +78,24 @@ export class ClaudeAgentViewBridge {
     void this.registry?.save()
   }
 
+  private readonly observations = new WeakMap<object, string>()
+
+  chatTarget(paneKey: string, sessionId: string) {
+    const session = this.sessions.get(paneKey)
+    if (
+      !session?.view ||
+      session.pending ||
+      session.sessionId !== sessionId ||
+      (!session.configDir && Date.now() - session.seenAt > 15_000) ||
+      !this.isLive(paneKey, sessionId)
+    ) {
+      return null
+    }
+    const observation = this.observations.get(session.view) ?? randomUUID()
+    this.observations.set(session.view, observation)
+    return { sessionId, agentId: session.view.agentId ?? null, observation }
+  }
+
   private snapshot(): ClaudeAgentViewSnapshot {
     return claudeAgentViewSnapshot(this.sessions.values())
   }
@@ -209,6 +227,7 @@ export class ClaudeAgentViewBridge {
     paneKey: string
     sessionId: string
     agentId?: string
+    expectedObservation?: string
     trigger: (input: string, isCurrent: () => boolean) => Promise<boolean>
     signal?: AbortSignal
   }): Promise<ClaudeAgentViewResult> {
@@ -238,6 +257,13 @@ export class ClaudeAgentViewBridge {
     if (args.signal?.aborted || !session.view || !fresh()) {
       return { status: 'unavailable' }
     }
+    const matchesExpected = () =>
+      !args.expectedObservation ||
+      (session.view !== undefined &&
+        this.observations.get(session.view) === args.expectedObservation)
+    if (args.expectedObservation && (session.pending || !matchesExpected())) {
+      return { status: 'unavailable' }
+    }
     session.pending?.finish({ status: 'busy' })
     session.pending = undefined
     if (session.view.agentId === args.agentId) {
@@ -259,6 +285,7 @@ export class ClaudeAgentViewBridge {
       !args.signal?.aborted &&
       this.sessions.get(args.paneKey) === session &&
       session.view !== undefined &&
+      matchesExpected() &&
       session.view.agentId !== args.agentId &&
       session.chord === shortcut.chord &&
       session.pending === pending &&
