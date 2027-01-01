@@ -19,6 +19,7 @@ export const claudeChatSnapshot = lazyZodSchema(() =>
         z.object({
           id: claudeChildId,
           name: z.string().max(120),
+          state: z.enum(['working', 'idle', 'unverifiable']).optional(),
           finished: z.literal(true).optional()
         })
       )

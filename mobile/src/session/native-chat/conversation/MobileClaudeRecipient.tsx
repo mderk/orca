@@ -1,7 +1,5 @@
-import { useState } from 'react'
-import { Pressable, Text } from 'react-native'
-import { ChevronDown, Bot, MessagesSquare } from 'lucide-react-native'
-import { ActionSheetModal } from '../../../components/sheets/ActionSheetModal'
+import { Pressable, Text, View } from 'react-native'
+import { Bot, ChevronDown } from 'lucide-react-native'
 import { spacing, type } from '../../../theme/mobile-theme'
 import { themedStyleSheet, useThemedStyles } from '../../../theme/themed-styles'
 import { useMobileColors } from '../../../theme/use-mobile-color-scheme'
@@ -12,18 +10,20 @@ export function MobileClaudeRecipient({
   picker
 }: {
   picker: NonNullable<ReturnType<typeof useMobileClaudeTarget>>
-}) {
-  const [open, setOpen] = useState(false)
+}): React.JSX.Element | null {
   const t = useMobileTranslation()
   const styles = useThemedStyles(sheet)
   const colors = useMobileColors()
-  const { agents, current, target, agentId, loading, finished } = picker
+  const { agents, current, agentId, loading, finished, target } = picker
   const main = t('chat.claudeRecipient.main', 'Main chat')
-  const name = (id: string | null) => (id ? (agents.find((a) => a.id === id)?.name ?? id) : main)
-  const listening = t('chat.claudeRecipient.active', 'In terminal')
-  const historyOnly = t('chat.claudeRecipient.finished', 'Finished · History only')
+  const name = (id: string | null) => agents.find((a) => a.id === id)?.name ?? id ?? main
+  const previewId =
+    agentId ?? current?.agentId ?? agents.find((a) => !a.finished)?.id ?? agents[0]?.id
+  if (!previewId && (target || loading)) {
+    return null
+  }
   const warning = finished
-    ? historyOnly
+    ? t('chat.claudeRecipient.finished', 'Finished · History only')
     : !current
       ? t('chat.claudeRecipient.unavailable', 'Cannot verify recipient. Tap to retry.')
       : current.agentId !== agentId
@@ -31,45 +31,42 @@ export function MobileClaudeRecipient({
           ' · ' +
           name(current.agentId)
         : t('chat.claudeRecipient.missing', 'History unavailable')
-  const title = t('chat.claudeRecipient.title', 'Claude recipient')
-  const label = loading ? t('chat.claudeRecipient.checking', 'Checking recipient…') : name(agentId)
+  const label = agentId
+    ? name(agentId)
+    : t('chat.claudeRecipient.browse', 'Subagents ({{count}})', { count: agents.length })
   return (
-    <>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={title + ' · ' + label + (target || loading ? '' : ' · ' + warning)}
-        style={styles.row}
-        onPress={() => setOpen(true)}
-      >
-        <Bot size={type.chatMeta.fontSize} color={colors.textSecondary} />
-        <Text style={styles.label} numberOfLines={1}>
-          {label}
-        </Text>
-        {!target && !loading ? (
-          <Text style={styles.warning} numberOfLines={2}>
-            {warning}
+    <View style={styles.row}>
+      {previewId ? (
+        <Pressable
+          accessibilityRole="button"
+          style={styles.browse}
+          onPress={() => picker.drawer.open(previewId)}
+        >
+          <Bot size={type.chatMeta.fontSize} color={colors.textSecondary} />
+          <Text style={styles.label} numberOfLines={1}>
+            {label}
           </Text>
-        ) : null}
-        <ChevronDown size={type.chatMeta.fontSize} color={colors.textSecondary} />
-      </Pressable>
-      <ActionSheetModal
-        visible={open}
-        title={title}
-        message={t(
-          'chat.claudeRecipient.hint',
-          'Choosing a live chat switches the Claude terminal. Finished agents open for reading only.'
-        )}
-        onClose={() => setOpen(false)}
-        actions={[{ id: null, name: main, finished: false }, ...agents].map((a) => ({
-          id: a.id ?? '__main__',
-          label: a.name,
-          icon: a.id ? Bot : MessagesSquare,
-          checked: a.id === agentId,
-          status: a.finished ? historyOnly : a.id === current?.agentId ? listening : undefined,
-          onPress: () => picker.select(a.id)
-        }))}
-      />
-    </>
+          <ChevronDown size={type.chatMeta.fontSize} color={colors.textSecondary} />
+        </Pressable>
+      ) : null}
+      {!target ? (
+        <Pressable
+          accessibilityRole="button"
+          disabled={finished || loading}
+          style={styles.status}
+          onPress={picker.retry}
+        >
+          <Text style={styles.warning} accessibilityLiveRegion="polite">
+            {loading ? t('chat.claudeRecipient.checking', 'Checking recipient…') : warning}
+          </Text>
+        </Pressable>
+      ) : null}
+      {agentId || current?.agentId ? (
+        <Pressable accessibilityRole="button" style={styles.action} onPress={picker.main}>
+          <Text style={styles.label}>{main}</Text>
+        </Pressable>
+      ) : null}
+    </View>
   )
 }
 
@@ -79,9 +76,17 @@ const sheet = themedStyleSheet((colors) => ({
     alignItems: 'center',
     gap: spacing.sm,
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
     backgroundColor: colors.bgPanel
   },
+  browse: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+    flexShrink: 1,
+    minHeight: 44
+  },
+  status: { flex: 1, minHeight: 44, justifyContent: 'center' },
+  action: { marginLeft: 'auto', minHeight: 44, justifyContent: 'center' },
   label: { ...type.chatMeta, color: colors.textPrimary, flexShrink: 1 },
-  warning: { ...type.meta, color: colors.statusAmberText, flexShrink: 1 }
+  warning: { ...type.meta, color: colors.statusAmberText }
 }))

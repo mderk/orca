@@ -128,6 +128,8 @@ export const TERMINAL_CLAUDE_AGENT_VIEW_METHODS = [
             return {
               id,
               name: name.slice(0, 120),
+              state:
+                child?.state === 'working' || child?.state === 'idle' ? child.state : undefined,
               ...(finished(id) ? { finished: true as const } : {})
             }
           }),

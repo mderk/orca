@@ -69,7 +69,7 @@ function useChatRecipient(args: ControllerArgs) {
     rootStream,
     args.activeHandle === undefined ? activeHandleRef.current : args.activeHandle,
     !activeChatStructured && activeChatAgent === 'claude' ? activeChatSessionId : null,
-    connState === 'connected'
+    connState === 'connected' && root.showNativeChat
   )
   const child = picker?.agentId
   const streamIdentity = child ? rootStream + '\0' + child : rootStream
@@ -422,6 +422,7 @@ export function useMobileNativeChatController(args: ControllerArgs): MobileNativ
     readSeededLaunchDraft,
     nativeChatSessionOptions,
     ...nativeChatLane.controllerFields,
+    nativeChatSubagents: picker?.drawer ?? nativeChatLane.controllerFields.nativeChatSubagents,
     nativeChatAcceptsImages: !activeChatStructured || structuredNativeChat.acceptsImages,
     // Unknown (an older host, or not yet read) keeps Steer.
     nativeChatSteerInterrupts: activeChatStructured && structuredNativeChat.steering === 'queue',
