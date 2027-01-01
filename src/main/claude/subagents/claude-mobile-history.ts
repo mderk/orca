@@ -33,12 +33,28 @@ function decode(line: string, sessionId: string, agentId: string): Row | null {
   ) {
     return null
   }
-  const role = r.type
+  let role = r.type
+  let content = asRecord(r.message)?.content
+  // Claude can deliver a mid-turn message only as an attachment, without a separate user row.
+  if (role === 'attachment') {
+    const queued = asRecord(r.attachment)
+    if (
+      queued?.type !== 'queued_command' ||
+      queued.isMeta === true ||
+      asRecord(queued.origin)?.kind !== 'human' ||
+      (queued.commandMode === undefined
+        ? queued.humanTurn !== true
+        : queued.commandMode !== 'prompt')
+    ) {
+      return null
+    }
+    role = 'user'
+    content = queued.prompt
+  }
   const human = asRecord(r.origin)?.kind === 'human'
   if (role !== 'assistant' && (role !== 'user' || (!human && r.isMeta))) {
     return null
   }
-  const content = asRecord(r.message)?.content
   const parts =
     typeof content === 'string'
       ? [content]
