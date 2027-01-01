@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { delayUnlessAborted } from '#shared/concurrency/abort-aware-delay'
 import { AppState } from 'react-native'
 import {
   claudeChatSnapshot,
@@ -73,7 +74,6 @@ export function useMobileClaudeTarget(
     if (!client || !terminal || !sessionId || !connected || selection.scope !== scope) {
       return
     }
-    let timer: ReturnType<typeof setTimeout> | undefined
     const controller = new AbortController()
     const { signal } = controller
     let busy = false
@@ -82,7 +82,6 @@ export function useMobileClaudeTarget(
         return
       }
       busy = true
-      clearTimeout(timer)
       const request = switchRequest.current
       switchRequest.current = null
       const switchFrom =
@@ -152,9 +151,6 @@ export function useMobileClaudeTarget(
         }
       } finally {
         busy = false
-        if (!signal.aborted) {
-          timer = setTimeout(() => void refresh(), 3500)
-        }
       }
     }
     const subscription = AppState.addEventListener('change', (state) => {
@@ -162,11 +158,16 @@ export function useMobileClaudeTarget(
         void refresh()
       }
     })
-    void refresh()
+    const poll = async () => {
+      while (!signal.aborted) {
+        await refresh()
+        await delayUnlessAborted(3500, signal)
+      }
+    }
+    void poll()
     earlier.current = refresh
     return () => {
       controller.abort()
-      clearTimeout(timer)
       subscription.remove()
       earlier.current = null
     }

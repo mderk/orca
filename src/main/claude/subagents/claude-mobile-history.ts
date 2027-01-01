@@ -123,7 +123,8 @@ export async function claudeMobileHistory(
   before?: number
 ) {
   const info = new Map<string, ChildInfo>()
-  const absent = { ids: [] as string[], info, history: null, before: null }
+  const ids: string[] = []
+  const absent = { ids, info, history: null, before: null }
   if (!isLocalClaudeTranscriptPath(parent) || basename(parent) !== `${sessionId}.jsonl`) {
     return absent
   }
@@ -135,7 +136,6 @@ export async function claudeMobileHistory(
   if ((await realpath(dir)) !== dir) {
     return absent
   }
-  const ids: string[] = []
   const directory = await opendir(dir)
   for await (const entry of directory) {
     const id = /^agent-([\w-]{1,64})\.jsonl$/.exec(entry.name)?.[1]
