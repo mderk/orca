@@ -1,6 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Keyboard, Pressable, ScrollView, Text, View } from 'react-native'
-import { Check } from 'lucide-react-native'
+import { Keyboard, ScrollView, Text, View } from 'react-native'
 import type {
   NativeChatAnswerSendHooks,
   NativeChatAnswerSource,
@@ -17,9 +16,7 @@ import {
   toggleAskOption
 } from '#shared/native-chat/input/questions/native-chat-ask-card-rules'
 import { useResponsiveLayout } from '../../../../layout/responsive-layout'
-import { pressedStyle } from '../../../../theme/mobile-theme'
 import { triggerSelection } from '../../../../platform/haptics/haptics'
-import { useMobileColors } from '../../../../theme/use-mobile-color-scheme'
 import { useMobileTranslation } from '../../../../i18n/use-mobile-translation'
 import {
   MobileNativeChatPromptCardNotNow,
@@ -36,6 +33,7 @@ import {
   type MobileNativeChatAskDrafts
 } from './use-mobile-native-chat-ask-answers'
 import { MobileNativeChatAskOptionRow } from './MobileNativeChatAskOptionRow'
+import { MobileNativeChatAskStepTabs } from './MobileNativeChatAskStepTabs'
 import { MobileNativeChatOptionPreviewSheet } from '../session-options/MobileNativeChatOptionPreviewSheet'
 import {
   mobileNativeChatAskStylesSheet as stylesSheet,
@@ -80,6 +78,8 @@ type Props = {
   files?: MobileNativeChatAskFiles | null
   /** Optional voice dictation for the free-text / "Other…" input. */
   dictation?: AskDictation | null
+  /** The prompt occurrence, so an answer on its way locks the card wherever it is drawn. */
+  holdKey?: string
   onStepChange?: (index: number) => void
   /** Footer text by answered count, instead of the step position, where Send closes open questions. */
   progressLabel?: (answered: number, total: number) => string
@@ -102,11 +102,11 @@ export function MobileNativeChatAsk({
   autoFocus = true,
   files: askFiles = null,
   dictation: askDictation = null,
+  holdKey,
   onStepChange,
   progressLabel
 }: Props): React.JSX.Element | null {
   const styles = useThemedStyles(stylesSheet)
-  const colors = useMobileColors()
   const { isLandscapePhone } = useResponsiveLayout()
   const t = useMobileTranslation()
   const micLive = isAskMicLive(askDictation)
@@ -122,11 +122,11 @@ export function MobileNativeChatAsk({
     useMobileNativeChatAskAnswers(prompt, freeTextInputs, questionKeys, drafts)
   // Pasted or dropped answer text loses hidden characters as the composer's does, with its warning.
   const hidden = useMobileNativeChatHiddenCharacters(String(index), otherText[index] ?? '')
-  const hold = useMobileNativeChatAskHold(answerSendSource)
+  const hold = useMobileNativeChatAskHold(answerSendSource, holdKey)
   useEffect(() => onStepChange?.(index), [index, onStepChange])
   const busy = (): boolean => hold.requestOut() || hold.held || answerPending
   const submitting = hold.held || answerPending
-  const cancelBusy = busyControl === 'cancel' && hold.held
+  const cancelBusy = (busyControl === 'cancel' && hold.held) || hold.cancellingElsewhere
   const confirmBusy = submitting && !cancelBusy
   const [shownKeys, setShownKeys] = useState(questionKeys)
   // Counts lines answered elsewhere while on screen: the line that takes over opens as showStep opens it.
@@ -302,35 +302,14 @@ export function MobileNativeChatAsk({
 
   const tabs =
     total > 1 ? (
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={[styles.tabs, isLandscapePhone && styles.tabsInScroll]}
-        contentContainerStyle={styles.tabsContent}
-        keyboardShouldPersistTaps="always"
-        accessibilityRole="tablist"
-      >
-        {prompt.questions.map((qq, i) => (
-          <Pressable
-            // oxlint-disable-next-line react-doctor/no-array-index-as-key -- Questions are positional: selections are index-addressed and a prompt never reorders them.
-            key={i}
-            style={({ pressed }) => [
-              styles.tab,
-              i === index && styles.tabActive,
-              pressed && pressedStyle
-            ]}
-            disabled={submitting || micLive}
-            accessibilityRole="tab"
-            aria-selected={i === index}
-            onPress={() => showStep(() => i)}
-          >
-            <Text style={[styles.tabText, i === index && styles.tabTextActive]} numberOfLines={1}>
-              {qq.header || t('chat.ask.step', 'Step {{step}}', { step: i + 1 })}
-            </Text>
-            {isAnswered(i) ? <Check size={11} color={colors.statusGreen} strokeWidth={3} /> : null}
-          </Pressable>
-        ))}
-      </ScrollView>
+      <MobileNativeChatAskStepTabs
+        questions={prompt.questions}
+        index={index}
+        disabled={submitting || micLive}
+        inScroll={isLandscapePhone}
+        isAnswered={(i) => isAnswered(i)}
+        onShow={(i) => showStep(() => i)}
+      />
     ) : null
   return (
     <View style={styles.card}>

@@ -1,3 +1,4 @@
+import { useMobileClaudeTarget } from './conversation/use-mobile-claude-target'
 import { asyncQuestionSourceScope } from '#shared/native-chat/input/native-chat-ask'
 import { useCallback, useLayoutEffect, useMemo, useRef, type MutableRefObject } from 'react'
 import type { RpcClient } from '../../transport/rpc/rpc-client-contract'
@@ -19,7 +20,10 @@ import { useMobileNativeChatPromptController } from './input/prompts/use-mobile-
 import { nativeChatPendingSendPlacement } from '#shared/native-chat/transcript/pending-sends/native-chat-pending-sends'
 import { TERMINAL_SEND_PRECEDING_WRITES_RUNTIME_CAPABILITY } from '#shared/terminal/runtime-policy/terminal-runtime-capabilities'
 import { agentStatusAuthorityObservedAt } from '#shared/agent-status/contracts/agent-status-freshness'
-import { mobileNativeChatScopeKey } from './conversation/mobile-native-chat-scope-key'
+import {
+  claudeAgentDraftTab,
+  mobileNativeChatScopeKey
+} from './conversation/mobile-native-chat-scope-key'
 import {
   BARE_GITHUB_REFERENCES_SWITCH,
   TURN_DIFFS_SWITCH,
@@ -28,6 +32,7 @@ import {
 import { useMobileNativeChatCiResultLines } from './preferences/use-mobile-native-chat-ci-result-lines'
 
 type ControllerArgs = Parameters<typeof useMobileNativeChatActiveResolution>[0] & {
+  activeHandle?: string | null
   botChat?: boolean
   itemLink?: Parameters<typeof useMobileNativeChatSessionLane>[0]['itemLink']
   client: RpcClient | null
@@ -50,6 +55,45 @@ type ControllerArgs = Parameters<typeof useMobileNativeChatActiveResolution>[0] 
 /** How far a computer's clock may run behind the phone's when it has told no time of its own. */
 const CLOCK_DRIFT_MS = 60_000
 
+function useChatRecipient(args: ControllerArgs) {
+  const { client, activeHandleRef, activeSessionTab, activeSessionTabId, connState } = args
+  const root = useMobileNativeChatActiveResolution(args)
+  const {
+    streamIdentity: rootStream,
+    nativeChatStatus: rootStatus,
+    activeChatStructured,
+    activeChatAgent,
+    activeChatSessionId
+  } = root
+  const picker = useMobileClaudeTarget(
+    client,
+    rootStream,
+    args.activeHandle === undefined ? activeHandleRef.current : args.activeHandle,
+    !activeChatStructured && activeChatAgent === 'claude' ? activeChatSessionId : null,
+    connState === 'connected' && root.showNativeChat
+  )
+  const child = picker?.agentId
+  const streamIdentity = child ? rootStream + '\0' + child : rootStream
+  const nativeChatStatus = child ? null : rootStatus
+  const draftTab =
+    child && activeSessionTabId && activeChatSessionId
+      ? claudeAgentDraftTab(activeSessionTabId, activeChatSessionId, child)
+      : activeSessionTabId
+  return {
+    ...root,
+    picker,
+    streamIdentity,
+    nativeChatStatus,
+    draftTab,
+    childSession: child ? picker.session : null,
+    launchDraft: child ? null : (activeSessionTab?.launchDraft ?? null),
+    launchDraftCreatedAt: child ? null : (activeSessionTab?.launchDraftCreatedAt ?? null),
+    canWriteMain: !activeChatStructured && !child && (!picker || !!picker.target),
+    claudeTarget: picker?.target,
+    claudeTerminal: picker?.terminal
+  }
+}
+
 export function useMobileNativeChatController(args: ControllerArgs): MobileNativeChatController {
   const { client, hostId, worktreeId, activeSessionTab, activeSessionTabId } = args
   const { activeHandleRef, deviceTokenRef, nativeChatInputLeaseReady, connState } = args
@@ -69,10 +113,18 @@ export function useMobileNativeChatController(args: ControllerArgs): MobileNativ
     showNativeChatRef,
     sourceIdentity,
     streamIdentity,
-    toggleTabChatView
-  } = useMobileNativeChatActiveResolution(args)
+    toggleTabChatView,
+    picker,
+    childSession,
+    draftTab,
+    launchDraft,
+    launchDraftCreatedAt,
+    canWriteMain,
+    claudeTarget,
+    claudeTerminal
+  } = useChatRecipient(args)
 
-  const scopeKey = mobileNativeChatScopeKey(hostId, worktreeId, activeSessionTabId)
+  const scopeKey = mobileNativeChatScopeKey(hostId, worktreeId, draftTab)
   useClaimTerminalAskDraft(
     showNativeChat ? null : scopeKey,
     !showNativeChat && connState === 'connected' && activeSessionTab?.type === 'terminal'
@@ -93,7 +145,8 @@ export function useMobileNativeChatController(args: ControllerArgs): MobileNativ
     appendComposerTextRef,
     onActionResolved: onSendResolved
   })
-  const { structuredSession: structuredNativeChat, session: nativeChatSession } = nativeChatLane
+  const { structuredSession: structuredNativeChat, session: mainSession } = nativeChatLane
+  const nativeChatSession = childSession ?? mainSession
   // CI result lines come only from structured sessions' journals, so a terminal chat reads nothing.
   const readsCiLines = showNativeChat && activeChatStructured
   const showsCiResultLines = useMobileNativeChatCiResultLines(args.pairedHostClient, readsCiLines)
@@ -116,11 +169,11 @@ export function useMobileNativeChatController(args: ControllerArgs): MobileNativ
   } = useMobileNativeChatDrafts({
     hostId,
     worktreeId,
-    tabId: activeSessionTabId,
+    tabId: draftTab,
     sessionId: activeChatSessionId,
     messages: nativeChatSession.messages,
-    launchDraft: activeSessionTab?.launchDraft ?? null,
-    launchDraftCreatedAt: activeSessionTab?.launchDraftCreatedAt ?? null,
+    launchDraft,
+    launchDraftCreatedAt,
     // Off-chat null would look like host retraction and permanently decline launch prefill; preserve the draft plus visibility.
     chatActive: showNativeChat,
     transcriptLoading: nativeChatSession.transcriptLoading,
@@ -139,7 +192,7 @@ export function useMobileNativeChatController(args: ControllerArgs): MobileNativ
 
   const { stop: handleNativeChatStop, ...bridgePromptWrites } = useMobileBridgeChatPromptWrites({
     client,
-    enabled: inputSendable && !activeChatStructured,
+    enabled: inputSendable && canWriteMain,
     sendsWhole,
     handleRef: activeHandleRef,
     deviceTokenRef,
@@ -150,7 +203,7 @@ export function useMobileNativeChatController(args: ControllerArgs): MobileNativ
   })
 
   const { hasPromptCard, ...prompts } = useMobileNativeChatPromptController({
-    enabled: activeChatStructured || activeChatResolution != null,
+    enabled: !childSession && (activeChatStructured || activeChatResolution != null),
     structured: activeChatStructured ? structuredNativeChat : null,
     status: nativeChatStatus,
     session: nativeChatSession,
@@ -227,6 +280,8 @@ export function useMobileNativeChatController(args: ControllerArgs): MobileNativ
     sendWithOutcome: handleNativeChatSendWithOutcome,
     dispatchCommand: handleNativeChatDispatchCommand
   } = useMobileNativeChatMessageSend({
+    claudeTarget,
+    claudeTerminal,
     client,
     enabled: inputSendable && !activeChatStructured,
     sendsWhole,
@@ -295,6 +350,7 @@ export function useMobileNativeChatController(args: ControllerArgs): MobileNativ
   }, [appendComposerText, recordNativeChatSessionOptionCommand])
 
   return {
+    claudeTargetPicker: picker,
     reportQueuedEditError: onSendError,
     chatComposerScopeKey: scopeKey,
     sessionViewReady,
@@ -348,9 +404,11 @@ export function useMobileNativeChatController(args: ControllerArgs): MobileNativ
     nativeChatReceipts: activeChatStructured ? structuredNativeChat.receipts : null,
     nativeChatActionablePromptIds: structuredNativeChat.actionablePromptIds,
     nativeChatCommandRefusalCauses: structuredNativeChat.commandRefusalCauses,
-    nativeChatCanStop: activeChatStructured ? structuredNativeChat.canStop : terminalTurn.isWorking,
+    nativeChatCanStop: activeChatStructured
+      ? structuredNativeChat.canStop
+      : !childSession && terminalTurn.isWorking,
     nativeChatSendFollowUp: activeChatStructured ? structuredNativeChat.sendFollowUp : null,
-    nativeChatStreamingText: terminalTurn.streamingText,
+    nativeChatStreamingText: childSession ? undefined : terminalTurn.streamingText,
     ...prompts,
     handleNativeChatStop: activeChatStructured ? structuredNativeChat.cancel : terminalTurn.stop,
     nativeChatQueued: structuredNativeChat.queued,
@@ -371,6 +429,7 @@ export function useMobileNativeChatController(args: ControllerArgs): MobileNativ
     readSeededLaunchDraft,
     nativeChatSessionOptions,
     ...nativeChatLane.controllerFields,
+    nativeChatSubagents: picker?.drawer ?? nativeChatLane.controllerFields.nativeChatSubagents,
     nativeChatAcceptsImages: !activeChatStructured || structuredNativeChat.acceptsImages,
     // Unknown (an older host, or not yet read) keeps Steer.
     nativeChatSteerInterrupts: activeChatStructured && structuredNativeChat.steering === 'queue',

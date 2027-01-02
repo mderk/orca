@@ -1,0 +1,9 @@
+[data-native-chat-root] ::highlight(native-chat-comment) {
+  background-color: var(--chat-selection-surface);
+  color: inherit;
+  text-decoration: underline solid var(--chat-unread) 2px;
+}
+
+[data-native-chat-comment-margin] .native-chat-transcript-inset {
+  padding-left: max(var(--chat-lane-start), calc(var(--spacing) * 6));
+}

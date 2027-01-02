@@ -50,6 +50,7 @@ export const TerminalWebView = forwardRef<TerminalWebViewHandle, Props>(
     const [generation, setGeneration] = useState(0)
     // Seed shown/scale before document startup, matching native pre-content state.
     const [atMount] = useState(() => ({
+      canComment: Boolean(props.onSelectionComment),
       textScale: props.textScale ?? 1,
       fontStyle: props.fontStyle,
       shown: props.shownAtMount ?? true

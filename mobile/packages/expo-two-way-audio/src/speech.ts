@@ -44,6 +44,8 @@ export type SpeechErrorEvent = { code: SpeechFailureCode }
 export type SpeechDownloadProgressEvent = { locale: string; fraction: number }
 
 type SpeechNativeModule = {
+  readSpeechPreference?: () => Promise<string | null>
+  writeSpeechPreference?: (engine: string) => Promise<void>
   // Never prompts and never downloads. Must be cheap: called before every dictation.
   // Rejects with code 'busy' when the OS speech service didn't answer in time; asking again later is safe.
   speechAvailability?: (locale: string) => Promise<SpeechAvailability>
@@ -62,6 +64,12 @@ type SpeechNativeModule = {
 }
 
 const speech: SpeechNativeModule = ExpoTwoWayAudioModule
+
+// Android commits the choice to private app preferences before reporting success.
+export const speechPreferenceStore =
+  speech.readSpeechPreference && speech.writeSpeechPreference
+    ? { read: speech.readSpeechPreference, write: speech.writeSpeechPreference }
+    : null
 
 // A shell from before this contract lacks every function; partial builds are treated the same way.
 export function hasNativeSpeech(): boolean {

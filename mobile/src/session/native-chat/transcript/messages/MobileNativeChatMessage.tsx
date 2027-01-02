@@ -1,6 +1,6 @@
 import { memo, useContext, useMemo } from 'react'
 import { MobileNativeChatUnsentNoticeUpdate } from './MobileNativeChatUnsentNoticeUpdate'
-import { Text, View } from 'react-native'
+import { Platform, Text, View } from 'react-native'
 import { MobileNativeChatLongPressContent as Content } from '../message-content/MobileNativeChatLongPressContent'
 import { splitNativeChatBlocks } from '#shared/native-chat/tools/native-chat-tool-fold'
 import { nativeChatToolRunViewedImages } from '#shared/native-chat/tools/native-chat-tool-viewed-images'
@@ -22,7 +22,10 @@ import { mobileNativeChatBotCardRow } from '../bot-cards/mobile-native-chat-bot-
 import { useMobileFoldedIntoBotRequest } from '../bot-cards/mobile-bot-request-folded-mail'
 import { MobileNativeChatTookOverRow } from '../MobileNativeChatBotRowNotes'
 import { mobileNativeChatBotItemRow } from './MobileNativeChatBotItemNoteRow'
-import { MobileNativeChatRowOverlaysContext } from '../message-actions/mobile-native-chat-row-overlays'
+import {
+  isMobileChatQuoteSource,
+  MobileNativeChatRowOverlaysContext
+} from '../message-actions/mobile-native-chat-row-overlays'
 import { useMobileNativeChatMessagePress } from '../message-actions/use-mobile-native-chat-message-press'
 import { MobileNativeChatUserMessageFold } from '../message-content/MobileNativeChatUserMessageFold'
 import { TextAttachmentActions } from '../message-actions/MobileNativeChatTextAttachmentActions'
@@ -117,7 +120,7 @@ function MobileNativeChatMessageImpl({
   const isReasoning = isNativeChatThought(message)
   const { prose, tools: blocksOfTools } = splitNativeChatBlocks(message.blocks)
   const { asks, unansweredAsks, work: ownTools } = nativeChatAskRunBlocks(blocksOfTools)
-  const { openActions: openSheet } = useContext(MobileNativeChatRowOverlaysContext)
+  const { openActions: openSheet, inlineComments } = useContext(MobileNativeChatRowOverlaysContext)
   const run = useMemo(() => (workRun ? nativeChatWorkRunEntries(workRun) : null), [workRun])
   const tools = run?.blocks ?? ownTools
   const asides = useMobileNativeChatRunAsides(run, {
@@ -156,6 +159,13 @@ function MobileNativeChatMessageImpl({
         disclosureKey={`ask:${rowKey ?? message.id}`}
       />
     ) : null
+  const quotable = isMobileChatQuoteSource(message)
+  const groupedThoughts = run && (run.thoughtsBefore.size > 0 || run.thoughtsAfter.length > 0)
+  const selectInline =
+    Platform.OS === 'web' &&
+    inlineComments &&
+    quotable &&
+    (isReasoning || groupedThoughts || drawnProse.some(Chat.isTextBlock))
   const bubbleStyle = [styles.content, isUser && styles.userBubble]
   const around = isUser ? slackMirrorPostMarked(message) : undefined
   const renderVisual = useContext(MobileNativeChatVisualContext) ?? undefined
@@ -163,13 +173,16 @@ function MobileNativeChatMessageImpl({
     message.role === 'assistant' && mayStillGrow && activeTurnIsWorking === true
       ? message.blocks.at(-1)
       : undefined
-  const { onLongPress, selectsText } = useMobileNativeChatMessagePress({
-    message,
-    rewindable,
-    reply: message.role === 'assistant' && !agentFrom ? drawnProse : null,
-    growing: growingBlock !== undefined
-  })
+  const { onLongPress: openActions, selectsText: replySelectsText } =
+    useMobileNativeChatMessagePress({
+      message,
+      rewindable,
+      reply: message.role === 'assistant' && !agentFrom ? drawnProse : null,
+      growing: growingBlock !== undefined
+    })
 
+  const selectsText = replySelectsText || Boolean(selectInline)
+  const onLongPress = selectInline ? undefined : openActions
   const statusRow = turnStatus ? (
     <View
       style={turnStatusAbove ? { paddingBottom: turnStatusGap } : { paddingTop: turnStatusGap }}
@@ -288,7 +301,7 @@ function MobileNativeChatMessageImpl({
           userMessage={isUser}
           fontScale={fontScale}
           onLongPress={onLongPress}
-          selectsText={selectsText}
+          selectsText={Chat.isTextBlock(block) && selectsText}
           renderVisual={isNativeChatAgentProse(message) ? renderVisual : undefined}
           text={groupPostText ?? text}
           growing={block === growingBlock}
@@ -353,6 +366,7 @@ function MobileNativeChatMessageImpl({
                     blocks={drawnProse}
                     growingBlock={growingBlock}
                     paced={message.role === 'assistant'}
+                    quotable={quotable}
                     fontScale={fontScale}
                   >
                     {(block, index, shown) => proseRow(block, index, shown.text, shown.revealing)}
@@ -393,7 +407,7 @@ function MobileNativeChatMessageImpl({
                   fontScale={fontScale}
                   viewedImages={mobileNativeChatViewedImages(viewedImages, {
                     fontScale,
-                    onLongPress
+                    onLongPress: openActions
                   })}
                 />
               ) : null}

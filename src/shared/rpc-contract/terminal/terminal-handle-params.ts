@@ -1,3 +1,7 @@
+import {
+  claudeChildId,
+  claudeChatTarget
+} from '../../agent-hook-listener/providers/claude/view/claude-chat-target'
 import * as z from 'zod'
 import { lazyZodSchema } from '../../schema/lazy-zod-schema'
 import { TERMINAL_KITTY_FILE_MAX_BYTES } from '../../terminal/images/terminal-kitty-file'
@@ -43,6 +47,15 @@ export const TerminalReadKittyFile = lazyZodSchema(() =>
 export const TerminalFocus = lazyZodSchema(() =>
   TerminalHandle.extend({
     navigation: z.enum(['caller', 'host']).optional()
+  })
+)
+
+export const TerminalClaudeChat = lazyZodSchema(() =>
+  TerminalHandle.extend({
+    sessionId: z.string().min(1).max(256),
+    agentId: claudeChildId.nullable(),
+    switchFrom: z.string().uuid().optional(),
+    before: z.number().int().positive().max(Number.MAX_SAFE_INTEGER).optional()
   })
 )
 
@@ -197,6 +210,9 @@ export const TerminalSend = lazyZodSchema(() =>
       })
       .optional(),
     requireAgentStatus: z.enum(['sendable']).optional(),
+    claudeTarget: claudeChatTarget.optional(),
+    // A mobile chat write must still target the Codex composer when its delayed Enter goes out.
+    requireCodexComposer: z.literal(true).optional(),
     // This bare Enter submits images already in the prompt, not a dialog's answer. Older hosts strip it.
     submitsPrompt: z.literal(true).optional(),
     // Both gated on TERMINAL_SEND_PRECEDING_WRITES_RUNTIME_CAPABILITY. Empties the agent's input first,

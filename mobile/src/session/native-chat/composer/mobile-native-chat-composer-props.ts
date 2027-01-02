@@ -1,3 +1,7 @@
+import type {
+  MobileQuickCommentQuote,
+  PinPassage
+} from '../../../quick-comments/MobileQuickComments'
 import type { Ref } from 'react'
 import type { TextInputInstance } from 'react-native'
 import type { NativeChatSendFollowUp } from '#shared/native-chat/input/composer/native-chat-follow-up-behavior'
@@ -30,6 +34,15 @@ export type MobileNativeChatComposerProps = MobileNativeChatMicProps & {
   structured?: MobileNativeChatStructuredComposer | null
   value: string
   onChangeText: (text: string) => void
+  hasComments?: boolean
+  inlineComment?: {
+    scope: string
+    quote?: string
+    location?: MobileQuickCommentQuote['location']
+    pin: PinPassage
+    close: () => void
+    mic?: MobileNativeChatMicProps
+  }
   onSend: (text: string, intent?: MobileNativeChatSendIntent) => Promise<boolean>
   /** Sends the message in the box from outside the composer. */
   sendRef?: Ref<(intent?: MobileNativeChatSendIntent) => void>

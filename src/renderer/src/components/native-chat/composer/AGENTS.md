@@ -9,6 +9,7 @@ below it, must consider every component around it:
 - question or approval card (replaces the composer, or sits above it while an IME message is being typed;
   the goal banner and MCP tray hide while it shows)
 - composer tray stack (`tray/NativeChatComposerTrayStack.tsx`): Tasks (portaled from the transcript), goal banner, MCP tray, and queued messages, tucked behind the composer when joined or standalone when detached
+- Quick Comments history above the composer, or the count in the attachment row while comments are pending
 - the composer itself (`editor/NativeChatComposerField.tsx`)
 - notices in their own box above the composer and any usage-limit card (`controls/NativeChatComposerNotices.tsx`), a shared chat that was
   taken back among them (`../../bots/chat-tree/use-ended-chat-share-notices.ts`, in a bot's Home Chat only)

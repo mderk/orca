@@ -195,6 +195,7 @@
       "hostUpdateFeature": "Voice settings need a newer version."
     },
     "voiceTranscribeOn": {
+      "loadFailed": "Could not read your choice. Select where to transcribe.",
       "heading": "Transcribe on",
       "automatic": "Automatic",
       "phone": "This phone",
@@ -318,6 +319,7 @@
     "listSeparator": ", ",
     "listAnd": "{{head}} and {{last}}",
     "listOr": "{{head}} or {{last}}",
+    "send": "Send",
     "slowWait": "Taking longer than usual"
   },
   "host": {
@@ -4165,10 +4167,20 @@
       "sourceUnavailable": "Check that the chat has a saved conversation and review the agent's command and settings on the host, then try again."
     },
     "terminalSelection": {
-      "selectAll": "Select all"
+      "selectAll": "Select all",
+      "comment": "Comment"
     },
     "terminal": {
       "inputLabel": "Terminal input"
+    },
+    "quickComments": {
+      "commandsUseTerminal": "Run slash commands in the terminal.",
+      "reviewTerminalInput": "The request could not be confirmed. Check the terminal before trying again.",
+      "agentNotReady": "Switch to an idle agent with its prompt open.",
+      "promptTooLarge": "Shorten the prompt or comments before sending.",
+      "openTerminalPrompt": "Send with comments",
+      "terminalPromptTitle": "Prompt with comments",
+      "terminalPromptPlaceholder": "Write a prompt"
     },
     "terminalInput": {
       "notSentAsking": "Not sent, the agent has a question",
@@ -4777,6 +4789,7 @@
       "youAnswered": "You answered <tool>{{tool}}</tool>: <answer>{{answer}}</answer>"
     },
     "subagentGroup": {
+      "transcriptUnavailable": "Subagent transcript unavailable",
       "stateCompleted": "completed",
       "stateWorking": "working",
       "stateIdle": "idle",
@@ -4797,7 +4810,23 @@
       "started_other": "Kicked off {{count}} subagents",
       "ran_one": "Ran {{count}} subagent",
       "ran_other": "Ran {{count}} subagents",
-      "tokens": "{{value0}} tokens"
+      "tokens": "{{value0}} tokens",
+      "unnamed": "Subagent",
+      "mainAgent": "Main agent",
+      "openMenu": "Open subagent menu: {{name}}",
+      "openTranscript": "Open transcript",
+      "backToParent": "Back to {{name}}",
+      "noSteps": "No steps yet",
+      "loadEarlier": "Load earlier steps",
+      "prompt": "Prompt",
+      "needsYou": "Needs you",
+      "mainNeedsYou": "Main agent needs you",
+      "agentNeedsYou": "{{name}} needs you",
+      "show": "Show",
+      "showMain": "Show main agent",
+      "showNamed": "Show {{name}}",
+      "stop": "Stop",
+      "stopNamed": "Stop {{name}}"
     },
     "textAttachmentPreview": {
       "unreadableReply": "Unreadable attachment reply. Try again.",
@@ -5633,6 +5662,27 @@
       "remembered_one": "{{count}} thing remembered",
       "remembered_other": "{{count}} things remembered",
       "title": "What changed"
+    },
+    "quickComments": {
+      "pending": "Comments ({{count}})",
+      "waiting": "Comments can be sent when the host connects and earlier messages are delivered.",
+      "edit": "Edit comment",
+      "remove": "Remove comment",
+      "comment": "Comment",
+      "jump": "Go to passage",
+      "missing": "Could not find the original passage. Your comment was kept.",
+      "selectionHint": "Hold a word, then drag the handles to select text.",
+      "selectPassage": "Select a passage"
+    },
+    "claudeRecipient": {
+      "main": "Main chat",
+      "finished": "Finished · History only",
+      "unavailable": "Cannot verify recipient. Tap to retry.",
+      "mismatch": "Send paused. In terminal",
+      "missing": "History unavailable",
+      "checking": "Checking recipient…",
+      "message": "Message this agent",
+      "browse": "Subagents ({{count}})"
     },
     "install": {
       "title": "Install {{agent}} to start chatting",

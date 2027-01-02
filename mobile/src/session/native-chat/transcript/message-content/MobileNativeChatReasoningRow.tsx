@@ -112,7 +112,7 @@ export function MobileNativeChatReasoningRow({
       </Pressable>
       {expanded ? (
         <MobileNativeChatReasoningBody
-          positionKey={nativeChatReasoningDisclosureKey(message.id)}
+          messageId={message.id}
           markdown={markdown}
           streaming={live}
           fontScale={fontScale}
@@ -125,13 +125,13 @@ export function MobileNativeChatReasoningRow({
 
 // Cap reasoning height so an open streaming block cannot grow the transcript without bound.
 export function MobileNativeChatReasoningBody({
-  positionKey,
+  messageId,
   markdown,
   streaming = false,
   fontScale,
   onLongPress
 }: {
-  positionKey: string
+  messageId: string
   markdown: string
   /** The turn is live, so the text may end mid-path. */
   streaming?: boolean
@@ -142,11 +142,15 @@ export function MobileNativeChatReasoningBody({
   const prose = useNativeChatProseText(fontScale)
   return (
     <MobileNativeChatOwnedScrollView
-      positionKey={positionKey}
+      positionKey={nativeChatReasoningDisclosureKey(messageId)}
       style={styles.reasoningBody}
       nestedScrollEnabled
     >
-      <MobileNativeChatLongPressContent onLongPress={onLongPress} style={styles.reasoning}>
+      <MobileNativeChatLongPressContent
+        onLongPress={onLongPress}
+        quoteMessageId={messageId}
+        style={styles.reasoning}
+      >
         <MobileNativeChatMarkdown
           content={markdown}
           streaming={streaming}

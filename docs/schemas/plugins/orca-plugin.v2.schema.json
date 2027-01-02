@@ -345,6 +345,26 @@
             "$ref": "#/$defs/StatusBarItemContribution"
           }
         },
+        "quickComments": {
+          "default": [],
+          "description": "Enable the host comment editor for selected terminal and chat text. No selection text is sent to plugins. At most 1.",
+          "x-orca-since": "1.4.324",
+          "maxItems": 1,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "const": "selection"
+              }
+            },
+            "required": [
+              "id"
+            ],
+            "additionalProperties": false
+          }
+        },
         "mcpServers": {
           "default": [],
           "description": "MCP servers Orca offers to the agents it launches on this host, listed under From plugins in Settings → MCP servers. At most 16.",

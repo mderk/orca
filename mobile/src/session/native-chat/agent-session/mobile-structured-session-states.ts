@@ -6,6 +6,7 @@ import {
 } from '#shared/agent-session/view/live-read/structured-agent-session-reducer'
 import { onlyReplyTextAhead } from '#shared/agent-session/view/live-read/streamed-reply-text-ahead'
 import {
+  markStructuredStatePartial,
   reduceStructuredChatState,
   storedStructuredSessionState
 } from '../transcript/persistence/mobile-native-chat-transcript-writer'
@@ -19,7 +20,7 @@ export type MobileStructuredSessionStates = {
   /** Whether a read already holds this chat, past its stored copy. */
   has: (sessionKey: string) => boolean
   read: (sessionKey: string | null) => StructuredAgentSessionState
-  apply: (sessionKey: string, action: StructuredAgentSessionAction) => void
+  apply: (sessionKey: string, action: StructuredAgentSessionAction, partial?: boolean) => void
 }
 
 /** One surface's chats, kept so a tab switch shows each at once; bounded so offline switches cannot grow it. */
@@ -38,11 +39,14 @@ export function createMobileStructuredSessionStates(): MobileStructuredSessionSt
     },
     has: (sessionKey) => states.has(sessionKey),
     read,
-    apply: (sessionKey, action) => {
+    apply: (sessionKey, action, partial) => {
       const previous = read(sessionKey)
       const next = reduceStructuredChatState(previous, action, Date.now())
       if (next === previous) {
         return
+      }
+      if (partial) {
+        markStructuredStatePartial(next)
       }
       states.delete(sessionKey)
       states.set(sessionKey, next)

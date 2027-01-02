@@ -1,3 +1,4 @@
+import { agentHookServer } from '../../../../agent-hooks/server/agent-hook-server'
 import {
   isTerminalInputPaused,
   TerminalInputPausedError
@@ -5,7 +6,10 @@ import {
 import { isComposerOccupiedRefusal } from '../../../terminal/input/occupied-agent-composer'
 import { defineMethod } from '../../core'
 import { isUntypedTerminalInput } from '#shared/terminal/input/terminal-untyped-input'
-import { assertTerminalAgentSendable } from '../../terminal/terminal-agent-send-guard'
+import {
+  assertCodexChatComposer,
+  assertTerminalAgentSendable
+} from '../../terminal/terminal-agent-send-guard'
 import { TerminalSend } from '#shared/rpc-contract/terminal/terminal-unary-params'
 import type { RuntimeTerminalSend } from '#shared/terminal/runtime/runtime-terminal-send-contract'
 import {
@@ -176,6 +180,8 @@ export const TERMINAL_SEND_METHODS = [
         const mobileFloorClaim: MobileInputFloorClaimHolder = { current: null }
         const beforeWrite =
           assertSequenceBinding ||
+          params.claudeTarget ||
+          params.requireCodexComposer ||
           assertSendPreconditions ||
           promptGuard?.beforeWrite ||
           (orchestrationMutation && params.agentPrompt === true)
@@ -183,7 +189,31 @@ export const TERMINAL_SEND_METHODS = [
                 assertSequenceBinding?.(ptyId)
                 await assertSendPreconditions?.(ptyId)
                 await promptGuard?.beforeWrite?.(ptyId)
+                if (params.requireCodexComposer) {
+                  if (!ptyId || ptyId !== leaf?.ptyId) {
+                    throw new Error('terminal_guard_not_writable')
+                  }
+                  await assertCodexChatComposer(runtime, ptyId)
+                  assertTerminalSendExactPtyBinding(runtime, params.terminal, ptyId)
+                }
                 assertSequenceBinding?.(ptyId)
+                if (params.claudeTarget) {
+                  const expected = params.claudeTarget
+                  const pane = runtime.parts.records.getLiveTerminalPaneKey(params.terminal)
+                  const target =
+                    pane && agentHookServer.claudeAgentViews.chatTarget(pane, expected.sessionId)
+                  if (
+                    !ptyId ||
+                    ptyId !== leaf?.ptyId ||
+                    !target ||
+                    target.agentId !== expected.agentId ||
+                    target.observation !== expected.observation ||
+                    runtime.parts.agents.getPaneTerminalAgent(ptyId) !== 'claude'
+                  ) {
+                    throw new Error('terminal_guard_not_writable')
+                  }
+                  assertTerminalSendExactPtyBinding(runtime, params.terminal, ptyId)
+                }
                 if (orchestrationMutation && params.agentPrompt === true) {
                   markMutationEffectPossible?.()
                 }

@@ -78,11 +78,7 @@ export function useMobileStructuredAgentSession(
     () => args.holdsStreamedReply === true && !sendsOpen.current,
     [args.holdsStreamedReply]
   )
-  const sessionState = useMobileStructuredAgentState(
-    stateArgs,
-    args.showsPromptSuggestions,
-    mayHold
-  )
+  const sessionState = useMobileStructuredAgentState(stateArgs, args, mayHold)
   const { state, stateRef, queuedMessages, savedAt } = sessionState
   const common = { ...stateArgs, stateRef, onSendError, hostSupport }
   const agentName = useMobileTuiAgentLabel(effectiveAgent)
@@ -273,7 +269,7 @@ export function useMobileStructuredAgentSession(
   return {
     ...optionFields,
     attentionRead,
-    journal: { items: state.items, submissions: state.submissions },
+    journal: { items: state.items, submissions: state.submissions, epoch: state.epoch },
     contextUsage: useMobileStructuredContextUsage(state, contextUsageSupport),
     visualSource: useMobileNativeChatVisualSource(client, sessionId),
     ...useMobileStructuredAsyncQuestions(args, state.epoch),
@@ -301,8 +297,7 @@ export function useMobileStructuredAgentSession(
     ...rewindState,
     holdUnconfirmed: sends.holdUnconfirmed,
     cancel: () => void stopPress.track(() => requestCancel()),
-    cancelPrompt: (prompt?: { itemId: string; expectedRevision: number }) =>
-      requestCancel(prompt ?? linked.promptIdentity),
+    cancelPrompt: (prompt) => requestCancel(prompt ?? linked.promptIdentity),
     receipts,
     streamedReply,
     actionablePromptIds: state.actionablePromptIds,
@@ -340,6 +335,7 @@ export function useMobileStructuredAgentSession(
     harnessSwitch: {
       ...harnessSwitchBase,
       queuedSwitchAgent: queuedAgentSwitch(queued.cards)?.agent ?? null
-    }
+    },
+    ...transcript.subagents
   }
 }

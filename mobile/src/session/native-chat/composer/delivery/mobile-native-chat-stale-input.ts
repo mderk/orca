@@ -1,3 +1,4 @@
+import type { ClaudeChatTarget } from '#shared/agent-hook-listener/providers/claude/view/claude-chat-target'
 import { pasteMobileNativeChatImagePaths } from './mobile-native-chat-image-send'
 import type { MobileNativeChatRpcSender } from './mobile-native-chat-send'
 
@@ -34,6 +35,7 @@ export function clearMobileNativeChatInputStale(terminal: string): void {
  *  write, never a cleared line, so consumption can't be made conditional on it. */
 export async function healMobileNativeChatStaleInput(args: {
   readonly client: MobileNativeChatRpcSender
+  readonly claudeTarget?: ClaudeChatTarget
   readonly terminal: string
   readonly deviceToken: string | null
   /** Budget shared with the write this heal precedes, so a hung clear can't spend a
@@ -47,6 +49,7 @@ export async function healMobileNativeChatStaleInput(args: {
   try {
     cleared = await pasteMobileNativeChatImagePaths({
       client: args.client,
+      claudeTarget: args.claudeTarget,
       terminal: args.terminal,
       deviceToken: args.deviceToken,
       imagePaths: [],

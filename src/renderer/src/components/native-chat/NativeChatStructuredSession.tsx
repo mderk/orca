@@ -2,6 +2,7 @@ import { useWithEndedChatShares } from '@/components/bots/chat-tree/use-ended-ch
 import { useNativeChatMovedPlace } from './move/use-native-chat-moved-place'
 import { QueuedMessagesBlockedReason } from './queue/NativeChatQueuedMessageRowTools'
 import { useContext } from 'react'
+import { useStructuredChatQuickComments } from './selection-quotes/NativeChatQuickComments'
 import { useNativeChatStructuredSessionController } from './use-native-chat-structured-session-controller'
 import { useBotLinkPrompt } from '@/lib/agent-session/open/bot-link-item-target'
 import { NativeChatPairedServerAskStack } from './paired-server-asks/NativeChatPairedServerAskStack'
@@ -233,6 +234,14 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
     sessionActive,
     harnessSwitch
   )
+  const composerReady = composerShown && !imeHoldsComposer && install.unavailableHint === undefined
+  const review = useStructuredChatQuickComments(
+    props,
+    composerShown,
+    composerReady,
+    focusComposer,
+    ownerWorktreeId
+  )
   const surface = useNativeChatSurface({
     tabId: props.tabId,
     sessionId: props.sessionId,
@@ -242,11 +251,11 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
     questionAnswerInputRef,
     transcriptRef: submits.messageListRef,
     fileLinkContext: imageOwner?.wslMovedFileLinkContext ?? fileLinkContext,
-    // A held box is not ready, so it claims focus once the card above it is answered.
-    composerReady: composerShown && !imeHoldsComposer && install.unavailableHint === undefined,
-    surfaceReady: !composerShown || imeHoldsComposer || install.unavailableHint !== undefined,
+    composerReady,
+    surfaceReady: !composerReady,
     conversationShown: viewState.kind === 'ready',
-    ...paneCommands
+    ...paneCommands,
+    menu: { ...paneCommands.menu, onSelectionComment: review.openSelection }
   })
   useNativeChatHeldComposerHandoff(surface.rootRef, draftScopeKey, imeHoldsComposer)
   const hostFind = useStructuredNativeChatHostFind(
@@ -270,6 +279,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
     harnessSwitch,
     onError: reportComposerError,
     reveal: submits,
+    quickCommentScope: review.scope,
     sendBlockedReason:
       movedPlace?.sendBlockedReason ?? hostSendGate.sendBlockedReason ?? install.sendBlockedReason
   })
@@ -331,6 +341,7 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
             findFoldMode={hostFind.foldSearchVariants}
             working={controller.isWorking}
             className="relative"
+            data-native-chat-comment-margin={review.scope && review.hasMarks ? '' : undefined}
           >
             <NativeChatSubagentSheetLayer {...subagents.layer}>
               {nativeChatPaneHeader(
@@ -467,10 +478,12 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
                     editAttachTo: { terminalTabId: props.tabId, agent: activeAgent, transport }
                   }}
                 />
+                {!review.attached && review.list}
                 <NativeChatStructuredDockFooter
                   pane={activeProps}
                   paneKey={paneKey}
                   composerRef={composerRef}
+                  commentAttachment={review.attached ? review.list : null}
                   composerShown={composerShown}
                   install={install}
                   setupFailedInCard={viewState.kind === 'ready' && bot.setupFailed}
@@ -483,6 +496,8 @@ export function NativeChatStructuredSession(props: Omit<NativeChatStructuredView
                 />
               </NativeChatUsageLimitActionsProvider>
             </NativeChatSubagentSheetLayer>
+            {review.renderMarks(surface.rootRef)}
+            {review.editor}
             {handOff.dialog}
             <NativeChatRewindDialogHost controller={controller.rewind.dialogController} />
           </NativeChatSurface>

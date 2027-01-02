@@ -66,7 +66,7 @@ type Props = {
   /** Docked full-width below the sheet (within horizontal safe areas); it pads the bottom safe area itself. */
   footer?: ReactNode
   position?: MountedBottomDrawerProps['position']
-}
+} & Pick<MountedBottomDrawerProps, 'onBack' | 'fillRatio' | 'surface'>
 
 const SHOWN = 'shown'
 const sheetKey = () => SHOWN

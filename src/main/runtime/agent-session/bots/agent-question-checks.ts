@@ -58,10 +58,15 @@ export class AgentQuestionChecks {
     })
     this.reconciler = installed.reconciler
     const stopLimits = watchBotHandoffLimits(this.deps.host.service, db)
-    this.stop = () => {
+    const stop = () => {
+      unwatchClose()
       stopLimits()
       installed.stop()
+      this.reconciler = null
+      this.stop = undefined
     }
+    const unwatchClose = db.onClose(stop)
+    this.stop = stop
   }
 
   /** Settles once this start has brought back the terminals and chats the last run left. */

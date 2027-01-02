@@ -129,6 +129,7 @@ export const TERMINAL_DOCUMENT_ELEMENT_STYLE = `  #terminal-container {
     border-radius: ${radii.control}px;
     box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
     display: flex;
+    max-width: calc(100% - 16px);
     overflow: hidden;
     transform: translateY(-100%);
     margin-top: -12px;
@@ -141,7 +142,8 @@ export const TERMINAL_DOCUMENT_ELEMENT_STYLE = `  #terminal-container {
     border: none;
     color: var(--sel-text, ${CHROME.textPrimary});
     font: 500 ${typography.bodySize}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-    padding: 0 ${spacing.lg}px;
+    min-width: 0;
+    padding: 0 ${spacing.sm}px;
     cursor: pointer;
   }
   #sel-menu button:active { background: var(--sel-pressed, ${CHROME.translucentFill}); }

@@ -7,7 +7,6 @@ import type { DictationEnginePreference } from '../mobile-web-shell/bridge/nativ
 import { hostOs, type HostOs } from '../platform/host-os'
 import { onDeviceSpeechLocale } from '../platform/speech/on-device-speech-locale'
 import { triggerError } from '../platform/haptics/haptics'
-import { DEFAULT_DICTATION_ENGINE_PREFERENCE } from '../storage/dictation-engine-preference'
 import {
   downloadPhoneSpeech,
   hasPhoneSpeech,
@@ -72,13 +71,12 @@ function voiceTranscribeOnShown(): boolean {
 export function VoiceTranscribeOnSection() {
   const t = useMobileTranslation()
   const intlLocale = intlLocaleFor(useMobileUiLocale())
-  // Null until read, so the check never sits on a choice that isn't the person's.
-  const [preference, setPreference] = useState<DictationEnginePreference | null>(null)
-  const savedPreference = useRef<DictationEnginePreference>(DEFAULT_DICTATION_ENGINE_PREFERENCE)
-  const latestChoice = useRef(0)
-  const [failed, setFailed] = useState<'save' | 'download' | null>(null)
+  const [preference, setPreference] = useState<DictationEnginePreference>()
+  const [saving, setSaving] = useState<DictationEnginePreference>()
+  const [error, setError] = useState<'load' | 'save'>()
   const [phone, setPhone] = useState<PhoneSpeech | null>(null)
   // Progress events and the download's promise arrive apart; a late event must not reopen a finished download.
+  const [downloadFailed, setDownloadFailed] = useState(false)
   const downloadingRef = useRef(false)
   const supported = voiceTranscribeOnShown()
 
@@ -101,37 +99,46 @@ export function VoiceTranscribeOnSection() {
     if (!supported) {
       return
     }
-    void loadSpeechPreference()
-      .catch(() => DEFAULT_DICTATION_ENGINE_PREFERENCE)
-      .then((stored) => {
-        savedPreference.current = stored
-        setPreference(stored)
-      })
+    let active = true
+    void loadSpeechPreference().then(
+      (stored) => {
+        if (active) {
+          setPreference(stored)
+        }
+      },
+      () => {
+        if (active) {
+          setError('load')
+        }
+      }
+    )
     void readPhone()
+    return () => {
+      active = false
+    }
   }, [readPhone, supported])
 
-  if (!supported || preference === null) {
+  if (!supported) {
     return null
   }
 
   const choose = (next: DictationEnginePreference) => {
-    const choice = ++latestChoice.current
-    setPreference(next)
-    setFailed(null)
+    setDownloadFailed(false)
+    setSaving(next)
+    setError(undefined)
     void saveSpeechPreference(next).then(
       () => {
-        savedPreference.current = next
+        setPreference(next)
+        setSaving(undefined)
       },
       () => {
-        if (choice === latestChoice.current) {
-          triggerError()
-          setPreference(savedPreference.current)
-          setFailed('save')
-        }
+        triggerError()
+        setError('save')
+        setSaving(undefined)
       }
     )
   }
-
+  const disabled = saving !== undefined || (preference === undefined && !error)
   const downloadTitle = t('settings.voiceTranscribeOn.download', 'Download for this phone')
   const downloadSize = downloadSizeText(t, onDeviceSpeechLocale(), intlLocale)
 
@@ -140,7 +147,7 @@ export function VoiceTranscribeOnSection() {
       return
     }
     downloadingRef.current = true
-    setFailed(null)
+    setDownloadFailed(false)
     setPhone({ status: 'downloading', progress: 0 })
     void downloadPhoneSpeech(onDeviceSpeechLocale(), (progress) => {
       if (downloadingRef.current) {
@@ -152,7 +159,7 @@ export function VoiceTranscribeOnSection() {
         downloadingRef.current = false
         if (!installed) {
           triggerError()
-          setFailed('download')
+          setDownloadFailed(true)
         }
         return readPhone()
       })
@@ -168,17 +175,22 @@ export function VoiceTranscribeOnSection() {
             {t('settings.voiceTranscribeOn.footer', 'Automatic uses this phone when it can.')}
           </SettingsNote>
           <Presence>
-            {failed ? (
+            {error || downloadFailed ? (
               <SettingsNote error>
-                {failed === 'save'
+                {error === 'load'
                   ? t(
-                      'settings.voiceTranscribeOn.saveFailed',
-                      'Your choice wasn’t saved. Try again.'
+                      'settings.voiceTranscribeOn.loadFailed',
+                      'Could not read your choice. Select where to transcribe.'
                     )
-                  : t(
-                      'settings.voiceTranscribeOn.downloadFailed',
-                      'The language didn’t download. Check your connection and try again.'
-                    )}
+                  : error === 'save'
+                    ? t(
+                        'settings.voiceTranscribeOn.saveFailed',
+                        'Your choice wasn’t saved. Try again.'
+                      )
+                    : t(
+                        'settings.voiceTranscribeOn.downloadFailed',
+                        'The language didn’t download. Check your connection and try again.'
+                      )}
               </SettingsNote>
             ) : null}
           </Presence>
@@ -189,6 +201,8 @@ export function VoiceTranscribeOnSection() {
         key="automatic"
         title={t('settings.voiceTranscribeOn.automatic', 'Automatic')}
         selected={preference === 'automatic'}
+        busy={saving === 'automatic'}
+        disabled={disabled}
         onPress={() => choose('automatic')}
       />
       <ListRow
@@ -196,13 +210,16 @@ export function VoiceTranscribeOnSection() {
         title={t('settings.voiceTranscribeOn.phone', 'This phone')}
         subtitle={phoneStatusText(phone, t, intlLocale)}
         selected={preference === 'phone'}
-        disabled={phone?.status === 'unsupported'}
+        busy={saving === 'phone'}
+        disabled={disabled || phone?.status === 'unsupported'}
         onPress={() => choose('phone')}
       />
       <ListRow
         key="computer"
         title={t('settings.voiceTranscribeOn.computer', 'Computer')}
         selected={preference === 'computer'}
+        busy={saving === 'computer'}
+        disabled={disabled}
         onPress={() => choose('computer')}
       />
       {phone?.status === 'needs-download' || phone?.status === 'downloading' ? (

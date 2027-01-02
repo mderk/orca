@@ -24,6 +24,7 @@ import { TerminalUrlHover } from '../links/http/TerminalUrlHover'
 import { TerminalLinkTooltip } from '../links/TerminalLinkTooltip'
 import { TerminalAccountRefusalPortals } from '../account-refusal/TerminalAccountRefusalPortals'
 import { TerminalPaneLazyOverlays } from './TerminalPaneLazyOverlays'
+import { TerminalQuickCommentsPortals } from '../input/quick-comments/TerminalQuickCommentsPortals'
 import type { TerminalPaneGroups } from './terminal-pane-groups'
 import { useAppStoreFieldsWhen, useAppStoreKey } from '@/store/use-app-store-keys'
 import { getKnownExecutionHostIdForWorktree } from '@/lib/workspace/ownership/worktree-runtime-owner'
@@ -240,6 +241,16 @@ export function TerminalPaneSurface({ groups }: { groups: TerminalPaneGroups }):
             />
           </Fragment>
         ))}
+      <TerminalQuickCommentsPortals
+        tabSurface={groups.tabSurface}
+        expansion={groups.expansion}
+        paneHost={groups.paneHost}
+        search={groups.search}
+        chat={groups.chat}
+        paneMenu={groups.paneMenu}
+        activeView={groups.activeView}
+        appearance={groups.appearance}
+      />
       <TerminalAccountRefusalPortals
         paneHost={groups.paneHost}
         errors={groups.errors}

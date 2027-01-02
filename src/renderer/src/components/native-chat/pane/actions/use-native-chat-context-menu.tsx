@@ -35,7 +35,10 @@ import { useAppStoreKey } from '@/store/use-app-store-keys'
 import { isEditableTarget } from '@/lib/text-input/focus/editable-target'
 import { findEditablePrimarySelectionPasteTarget } from '@/lib/clipboard/primary-selection/primary-selection-paste'
 import { NativeChatCopyOrcaSessionIdMenuItem } from './NativeChatCopyOrcaSessionIdMenuItem'
-import { NativeChatSelectionQuote } from '../../selection-quotes/NativeChatSelectionQuote'
+import {
+  NativeChatSelectionQuote,
+  type NativeChatCommentSelection
+} from '../../selection-quotes/NativeChatSelectionQuote'
 import { NativeChatPaneMenuItems } from './NativeChatPaneMenuItems'
 import { NativeChatStructuredPaneMenuItems } from './NativeChatStructuredPaneMenuItems'
 import type { NativeChatComposerHandle } from '@/store/native-chat/mounted-composers/native-chat-composer-handle'
@@ -77,6 +80,7 @@ type NativeChatContextMenuState = {
 export type UseNativeChatContextMenuArgs = {
   rootRef: RefObject<HTMLElement | null>
   composerRef: RefObject<NativeChatComposerHandle | null>
+  onSelectionComment?: (selection: NativeChatCommentSelection) => boolean
   enabled?: boolean
   /** Bridge-only escape hatch; structured sessions have no terminal view. */
   onSwitchToTerminal?: () => void
@@ -130,6 +134,7 @@ export const emptyNativeChatContextMenuActions: Omit<NativeChatContextMenuAction
 export function useNativeChatContextMenu({
   rootRef,
   composerRef,
+  onSelectionComment,
   enabled = true,
   onSwitchToTerminal,
   actions,
@@ -249,6 +254,7 @@ export function useNativeChatContextMenu({
           rootRef={rootRef}
           composerRef={composerRef}
           enabled={enabled && !(state.open && hasItems)}
+          onComment={onSelectionComment}
         />
         <DropdownMenuPointAnchor {...state.point} />
         <DropdownMenuContent

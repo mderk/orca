@@ -24,6 +24,7 @@ import { touchLandedAt } from '../../../platform/repeat-tap'
 import type { TerminalLiveInputSender } from '../../live-input/terminal-live-input-sender'
 import { useOptionalHostProtocolGates } from '../../../components/host-connection/host-protocol-gates-context'
 import { classifyPredictiveInput } from '#shared/terminal/predictive-echo/policy'
+import { useMobileTerminalQuickCommentSend } from './use-mobile-terminal-quick-comment-send'
 
 export function useMobileSessionTerminalSendActions(
   scope: Pick<
@@ -61,6 +62,7 @@ export function useMobileSessionTerminalSendActions(
   const { showToast, refusesTerminalInput } = scope.feedback
   const { terminalScrollOnUserInput } = scope.hostSettings
   const hostPlatform = useOptionalHostProtocolGates()?.hostPlatform
+  const quickCommentSend = useMobileTerminalQuickCommentSend(scope)
   const predictiveSeqRef = useRef(0)
   useNotedTerminalQuestion(activeSessionTab, showNativeChat, terminalResume)
 
@@ -253,6 +255,7 @@ export function useMobileSessionTerminalSendActions(
     dismissSoftwareKeyboard,
     dismissKeyboardAfterAgentSend,
     bindLiveInputField,
-    submitLiveInput
+    submitLiveInput,
+    ...quickCommentSend
   }
 }

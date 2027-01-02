@@ -1,0 +1,59 @@
+diff --git a/electron.vite.config.ts b/electron.vite.config.ts
+index adee366b..8a7d658b 100644
+--- a/electron.vite.config.ts
++++ b/electron.vite.config.ts
+@@ -230,6 +230,7 @@ export const electronViteConfig: UserConfig = {
+       }
+     },
+     define: {
++      ORCA_LOCAL_VOICE_STORAGE: JSON.stringify(process.env.ORCA_LOCAL_VOICE_STORAGE === '1'),
+       ORCA_BUILD_IDENTITY: ORCA_BUILD_IDENTITY_LITERAL,
+       ORCA_POSTHOG_WRITE_KEY: ORCA_POSTHOG_WRITE_KEY_LITERAL,
+       ORCA_DIAGNOSTICS_TOKEN_URL: ORCA_DIAGNOSTICS_TOKEN_URL_LITERAL,
+diff --git a/src/main/plugins/storage/plugin-secrets-store.ts b/src/main/plugins/storage/plugin-secrets-store.ts
+--- a/src/main/plugins/storage/plugin-secrets-store.ts
++++ b/src/main/plugins/storage/plugin-secrets-store.ts
+@@ -53,5 +53,13 @@
+     private readonly scope: { assertActive(): void }
+   ) {
+-    this.filePath = join(pluginDataDir(pluginsDataDir, qualifiedKey), 'secrets.json.enc')
++    const separateVoiceKey =
++      typeof ORCA_LOCAL_VOICE_STORAGE !== 'undefined' &&
++      ORCA_LOCAL_VOICE_STORAGE &&
++      process.platform === 'darwin' &&
++      qualifiedKey === 'mderk.codex-dictation'
++    this.filePath = join(
++      pluginDataDir(pluginsDataDir, qualifiedKey),
++      separateVoiceKey ? 'secrets.local-build.json.enc' : 'secrets.json.enc'
++    )
+     this.file = new PluginStoreFile(
+       this.filePath,
+diff --git a/src/main/speech/openai-compatible-speech-provider-store.ts b/src/main/speech/openai-compatible-speech-provider-store.ts
+index fe07476b..0f49471b 100644
+--- a/src/main/speech/openai-compatible-speech-provider-store.ts
++++ b/src/main/speech/openai-compatible-speech-provider-store.ts
+@@ -13,7 +13,12 @@ import {
+
+ // URL, model and key are sealed together so a key can never be sent to a host it wasn't saved for.
+ const store = createEncryptedApiKeyFileStore({
+-  fileName: 'openai-compatible-speech-provider.enc',
++  fileName:
++    typeof ORCA_LOCAL_VOICE_STORAGE !== 'undefined' &&
++    ORCA_LOCAL_VOICE_STORAGE &&
++    process.platform === 'darwin'
++      ? 'openai-compatible-speech-provider.local-build.enc'
++      : 'openai-compatible-speech-provider.enc',
+   envelopePrefix: 'orca-openai-compatible-speech:v1:',
+   providerLabel: 'OpenAI-compatible speech provider',
+   logScope: 'speech'
+diff --git a/src/types/build-constants.d.ts b/src/types/build-constants.d.ts
+index 2bf0b68c..1e105be4 100644
+--- a/src/types/build-constants.d.ts
++++ b/src/types/build-constants.d.ts
+@@ -9,3 +9,6 @@ declare const ORCA_DIAGNOSTICS_TOKEN_URL: string | null
+
+ // Full commit the build was made from (`git rev-parse HEAD`); official skill installs pin to it.
+ declare const ORCA_BUILD_COMMIT: string
++
++// Local macOS builds use a separate Keychain identity for local dictation.
++declare const ORCA_LOCAL_VOICE_STORAGE: boolean

@@ -8,7 +8,7 @@ import {
   DICTATION_ENGINE_PREFERENCES,
   type DictationEnginePreference
 } from '../mobile-web-shell/bridge/native-capabilities/bridge-speech-verbs'
-import { DEFAULT_DICTATION_ENGINE_PREFERENCE } from '../storage/dictation-engine-preference'
+import { readPageComputers } from '../mobile-web-shell/bridge/app-page/page-computers'
 import { PHONE_SPEECH_STATUSES, type PhoneSpeechStatus } from './phone-speech-status'
 
 const PROGRESS_POLL_MS = 500
@@ -44,11 +44,20 @@ export async function downloadPhoneSpeech(
   }
 }
 
-export const loadSpeechPreference = async (): Promise<DictationEnginePreference> =>
-  preferenceSchema
-    .catch(DEFAULT_DICTATION_ENGINE_PREFERENCE)
-    .parse(await askAppFor({ action: 'speech-preference' }))
+async function confirmedPreference(
+  value?: DictationEnginePreference
+): Promise<DictationEnginePreference> {
+  const reply = await readPageComputers()?.act({ action: 'speech-preference', value })
+  if (!reply?.done) {
+    throw new Error('Phone did not confirm the dictation preference')
+  }
+  return preferenceSchema.parse(reply.value)
+}
+
+export const loadSpeechPreference = (): Promise<DictationEnginePreference> => confirmedPreference()
 
 export async function saveSpeechPreference(value: DictationEnginePreference): Promise<void> {
-  await askApp({ action: 'speech-preference', value })
+  if ((await confirmedPreference(value)) !== value) {
+    throw new Error('Phone returned a different dictation preference')
+  }
 }

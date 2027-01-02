@@ -16,13 +16,14 @@ import { withNativeChatCutTurnNotices } from '#shared/native-chat/transcript/tur
 import { omitNativeChatThreadGoalRows } from '#shared/native-chat/transcript/turns/native-chat-thread-goal-rows'
 import type { AgentJournalRenderItem } from '#shared/agent-session/journal/agent-session-journal-types'
 import { mobileStructuredTranscript } from '../projection/mobile-structured-transcript-rows'
+import { useMobileStructuredSubagentRows } from '../../agent-session/use-mobile-structured-subagent-rows'
 
 /** The chat's transcript rows, its messages with this phone's sends in flight, and the prompts they resolved.
  * From this phone's /clear press until its divider lands, the rows drawn at the press stay hidden:
  * the host stops the old agent before it writes the divider. */
 export function useMobileStructuredTranscript(
   agent: string | null,
-  state: Pick<StructuredAgentSessionState, 'epoch' | 'items' | 'submissions'>,
+  state: Pick<StructuredAgentSessionState, 'epoch' | 'items' | 'submissions' | 'subagentRoster'>,
   optimistic: readonly StructuredAgentSessionOptimisticMessage[],
   sessionKey: string
 ) {
@@ -79,11 +80,18 @@ export function useMobileStructuredTranscript(
     [optimistic, state.submissions, projectMessages]
   )
   const messages = useMemo(() => drawMessages(transcriptItems), [drawMessages, transcriptItems])
+  const turnJournal = useMemo(
+    () => ({ items: transcriptItems, submissions: state.submissions }),
+    [transcriptItems, state.submissions]
+  )
+  const subagentRows = useMobileStructuredSubagentRows(agent, messages, turnJournal)
   return {
     clearing,
     onClearSent,
     transcriptItems,
     messages,
+    // Passed through whole to the session's contract.
+    subagents: { subagentRows, subagentRoster: state.subagentRoster },
     projectItems,
     drawMessages,
     receipts: questionTranscript(transcriptItems).receipts

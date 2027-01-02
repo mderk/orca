@@ -48,29 +48,29 @@ export function pressedEffortStep(event: KeyboardEvent): 1 | -1 | null {
 
 function ComposerAttachmentRow({
   children,
-  hasImages,
+  hasAttachments,
   hint
 }: {
   children: React.ReactNode
-  hasImages: boolean
+  hasAttachments: boolean
   hint: NativeChatFileDropHint | null
 }): React.JSX.Element {
   const slot = hint?.kind === 'image' || hint?.kind === 'preparing' ? hint : null
-  const visible = hasImages || slot !== null
+  const visible = hasAttachments || slot !== null
   return (
     <div
       data-native-chat-composer-attachments={visible ? '' : undefined}
       className={cn(
         'relative flex w-full flex-wrap content-start gap-2 px-1',
         visible && 'mb-2 pt-1.5',
-        !hasImages && [
+        !hasAttachments && [
           'overflow-hidden motion-safe:transition-[height,margin,padding] motion-safe:duration-150 motion-safe:ease-out',
           slot ? 'h-15.5' : 'h-0'
         ]
       )}
     >
       {children}
-      {slot && <NativeChatImageDropSlot hint={slot} compact={hasImages} />}
+      {slot && <NativeChatImageDropSlot hint={slot} compact={hasAttachments} />}
     </div>
   )
 }
@@ -92,6 +92,7 @@ export function NativeChatComposerField({
   activeSuggestion,
   notices,
   imageAttachments,
+  commentAttachment,
   numberImages = false,
   acceptsImages = true,
   attachmentEnvironmentId,
@@ -156,6 +157,7 @@ export function NativeChatComposerField({
       : autocomplete.mode === 'mention'
         ? mentionFiles.files.length
         : 0
+  const hasAttachments = imageAttachments.length > 0 || Boolean(commentAttachment)
   const imageRow = useMemo(() => imageAttachments.map(({ id }) => id), [imageAttachments])
   const reorderHint =
     imageRow.length > 1
@@ -343,9 +345,10 @@ export function NativeChatComposerField({
             ) : null}
             <NativeChatReplyStrip scopeKey={draftScopeKey} agent={agent} onDone={focusComposer} />
             <ComposerAttachmentRow
-              hasImages={imageAttachments.length > 0}
+              hasAttachments={hasAttachments}
               hint={docked && acceptsImages ? dropHint : null}
             >
+              {commentAttachment}
               {imageAttachments.map((attachment, index) => (
                 <NativeChatImageAttachmentPreview
                   key={attachment.id}
@@ -401,7 +404,7 @@ export function NativeChatComposerField({
                       : [
                           editSession
                             ? 'max-h-[calc(8lh+0.5rem)]'
-                            : imageAttachments.length > 0
+                            : hasAttachments
                               ? 'max-h-[min(clamp(calc(8lh+0.5rem),calc(50cqh-var(--spacing)*25),calc(20lh+0.5rem)),max(3rem,calc(60cqh-var(--spacing)*42.5)))]'
                               : 'max-h-[min(clamp(calc(8lh+0.5rem),calc(50cqh-var(--spacing)*25),calc(20lh+0.5rem)),max(3rem,calc(60cqh-var(--spacing)*25)))]',
                           'text-chat-foreground-strong placeholder:text-chat-foreground-faint [[data-native-chat-dock-fit~=composer]_[data-native-chat-dock]:has([data-native-chat-question-card])_&]:max-h-[calc(3lh+0.5rem)]'
@@ -411,14 +414,14 @@ export function NativeChatComposerField({
                     // short message stays short. A queued edit keeps its own height.
                     !launch &&
                       !editSession &&
-                      imageAttachments.length > 0 &&
+                      hasAttachments &&
                       '[[data-native-chat-dock-fit~=composer]_[data-native-chat-dock]:not(:has([data-native-chat-question-card]))_&]:max-h-[max(4.5rem,calc(3lh+0.5rem))]',
                     // A room's own hint is a reminder, not a status, so it reads paler than faint text.
                     showsIdleHint && '[&_p.is-editor-empty:only-child]:before:!text-chat-hint',
                     !launch &&
                       (editSession
                         ? 'min-h-7 pointer-coarse:min-h-11'
-                        : imageAttachments.length > 0
+                        : hasAttachments
                           ? 'min-h-12 pointer-coarse:min-h-14'
                           : // Unified sidebar only: taller at rest, yet a short pane still takes it back down to 3rem.
                             'min-h-12 pointer-coarse:min-h-14 [[data-unified-sidebar]_&]:min-h-[min(4rem,max(3rem,calc(60cqh-var(--spacing)*25)))]'),

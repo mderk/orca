@@ -1,3 +1,4 @@
+import type { ClaudeChatTarget } from '#shared/agent-hook-listener/providers/claude/view/claude-chat-target'
 import type { RpcClient } from '../../../../transport/rpc/rpc-client-contract'
 import type { PendingNativeChatImage } from '../attachments/mobile-native-chat-image-attachment'
 import type { PendingNativeChatFile } from '../attachments/mobile-native-chat-file-attachment'
@@ -11,16 +12,16 @@ import {
   AGENT_TUI_COMMAND_KEY_INTERVAL_MS,
   agentTuiCommandKeys,
   typeAgentTuiCommand
-} from '../../../../../../src/shared/agent-launch/startup/agent-tui-command-typing'
-import { readTerminalSendAcknowledgment } from '../../../../../../src/shared/terminal/pty/lifecycle/terminal-send-acknowledgment'
+} from '#shared/agent-launch/startup/agent-tui-command-typing'
+import { readTerminalSendAcknowledgment } from '#shared/terminal/pty/lifecycle/terminal-send-acknowledgment'
 import {
   AGENT_TUI_CLEAR_MAX_LINES,
   countAgentTuiInputLines,
   buildAgentTuiClearInputForText
-} from '../../../../../../src/shared/agent-launch/startup/agent-tui-input-clear'
+} from '#shared/agent-launch/startup/agent-tui-input-clear'
 
-import type { AgentJournalSkillRef } from '../../../../../../src/shared/agent-session/journal/agent-session-journal-types'
-import type { StructuredAgentSessionTargetSelection } from '../../../../../../src/shared/agent-session/requests/structured-agent-session-send-mutation'
+import type { AgentJournalSkillRef } from '#shared/agent-session/journal/agent-session-journal-types'
+import type { StructuredAgentSessionTargetSelection } from '#shared/agent-session/requests/structured-agent-session-send-mutation'
 
 export type MobileNativeChatRpcSender = Parameters<typeof nativeChatTerminalWrite.request>[0]
 
@@ -44,6 +45,8 @@ type MobileNativeChatSendArgs = {
   // Share this deadline across all heal/paste/text or selector writes in one user action.
   deadline?: number
   requireWriteSettlement?: true
+  claudeTarget?: ClaudeChatTarget
+  requireCodexComposer?: boolean
   /** An empty text's Enter submits what earlier writes left in the prompt. */
   submitsPrompt?: true
   answers?: MobileNativeChatAnsweredPrompt
@@ -61,6 +64,8 @@ export type MobileNativeChatSendOutcome = 'accepted' | 'rejected' | 'unknown' | 
 /** How one send goes: `alternate` does the other thing than the host's follow-up setting; `goal` sends the draft as the chat's goal objective. */
 export type MobileNativeChatSendIntent = {
   alternate?: true
+  /** Attach comments only when this is still the composer’s destination. */
+  quickCommentScope?: string
   goal?: true
   /** Words as typed, never read as a command (an approval's reply). */
   message?: true
@@ -76,7 +81,7 @@ export type MobileNativeChatSendIntent = {
   /** Runs when the offline queue takes the message instead of sending it. */
   onQueued?: () => void
   /** A terminal chat's images, pasted into the agent's prompt ahead of the text; false when they didn't go in. */
-  pasteImages?: () => Promise<boolean>
+  pasteImages?: (target?: ClaudeChatTarget) => Promise<boolean>
   /** The same paste, as writes the host makes itself. */
   imageWrites?: () => MobileNativeChatPrecedingWrite[]
   /** Runs when a goal is refused because the agent's own config turns goals off. */
@@ -174,6 +179,8 @@ export async function sendMobileNativeChatMessageWithOutcome(
         ...(clearInput ? { clearInput } : {}),
         ...(precedingWrites.length > 0 ? { precedingWrites } : {}),
         ...(args.requireWriteSettlement ? { requireWriteSettlement: true as const } : {}),
+        ...(args.claudeTarget ? { claudeTarget: args.claudeTarget } : {}),
+        ...(args.requireCodexComposer ? { requireCodexComposer: true as const } : {}),
         ...(args.submitsPrompt ? { submitsPrompt: true as const } : {}),
         ...args.answers,
         ...(args.resolvedLaunchDraft ? { resolvedLaunchDraft: args.resolvedLaunchDraft } : {}),
@@ -249,6 +256,8 @@ export async function clearMobileNativeChatInput(args: {
   client: RpcClient
   terminal: string
   clearInput: string | null
+  claudeTarget?: ClaudeChatTarget
+  requireCodexComposer?: boolean
   mobileClient?: MobileTerminalClient
   deadline?: number
 }): Promise<boolean> {
@@ -264,6 +273,8 @@ export async function clearMobileNativeChatInput(args: {
         terminal: args.terminal,
         text: args.clearInput,
         enter: false,
+        ...(args.claudeTarget ? { claudeTarget: args.claudeTarget } : {}),
+        ...(args.requireCodexComposer ? { requireCodexComposer: true as const } : {}),
         ...(args.mobileClient ? { client: args.mobileClient } : {})
       },
       { timeoutMs, budgetSpansConnect: true }

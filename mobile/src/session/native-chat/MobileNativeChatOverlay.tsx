@@ -1,3 +1,4 @@
+import { MobileClaudeRecipient } from './conversation/MobileClaudeRecipient'
 import { MobileNativeChatLiveSheetProvider } from './input/live-rail/mobile-native-chat-live-sheet-context'
 import { MobileNativeChatLaunchedTasksProvider } from './transcript/tool-results/mobile-native-chat-launched-tasks'
 import type { ChatAccountSignIn } from '../../accounts/sign-in/use-chat-account-sign-in'
@@ -33,7 +34,7 @@ import {
 import { MobileNativeChatReplySheetsProvider } from './transcript/message-actions/MobileNativeChatReplySheets'
 import { MobileNativeChatRowOverlaysHost } from './transcript/message-actions/MobileNativeChatRowOverlaysHost'
 import type { MobileLinkOpenMode } from '../../storage/preferences'
-import { nativeChatAskRequiresTerminal } from '../../../../src/shared/native-chat/native-chat-agent-support'
+import { nativeChatAskRequiresTerminal } from '#shared/native-chat/native-chat-agent-support'
 import { useMobileTuiAgentLabel } from '../../agents/use-mobile-tui-agent-label'
 import { MobileNativeChatNoticeContext } from './transcript/notices/mobile-native-chat-notice-context'
 import { useMobileChatCliUpdate } from './transcript/notices/use-mobile-chat-cli-update'
@@ -45,6 +46,10 @@ import { MobileMarkdownLinksContext } from '../../components/markdown/links/mobi
 import type { MobileAgentInstall } from './install/use-mobile-agent-install'
 import type { ConnectionState } from '../../transport/connection/connection-state'
 import { useMobileTranslation } from '../../i18n/use-mobile-translation'
+import { quickCommentsEnabled } from '#shared/quick-comments-mobile'
+import { isBotGroupMemberSession } from '#shared/bots/groups/bot-group'
+import type { MobileQuickCommentQuote } from '../../quick-comments/MobileQuickComments'
+import { useMobileNativeChatConversationState } from './conversation/use-mobile-native-chat-conversation-state'
 
 export type MobileNativeChatOverlayProps = {
   controller: MobileNativeChatController
@@ -130,6 +135,7 @@ export function MobileNativeChatOverlayContent({
   accountSignIn,
   onToast
 }: MobileNativeChatOverlayProps): React.JSX.Element {
+  const picker = controller.claudeTargetPicker
   const session = controller.nativeChatSession
   const { messages, turnJournal } = useMobileStreamedTranscript(
     controller.nativeChatStreamedReply,
@@ -284,6 +290,23 @@ export function MobileNativeChatOverlayContent({
     ]
   )
   const continueFailed = sendErrorMessage === null && continuation?.failed === true
+  const [commentQuote, setCommentQuote] =
+    useMobileNativeChatConversationState<MobileQuickCommentQuote>({
+      surfaceId: sendSurfaceId,
+      sessionId
+    })
+  const quoteSequence = useRef(0)
+  const openComment = useCallback(
+    (quote: string, location?: MobileQuickCommentQuote['location']) => {
+      setCommentQuote({ quote, location, token: ++quoteSequence.current })
+    },
+    [setCommentQuote]
+  )
+  const dismissComment = useCallback(() => setCommentQuote(null), [setCommentQuote])
+  const commentsAvailable =
+    quickCommentsEnabled &&
+    Boolean(controller.chatDraftKey && sessionId) &&
+    !isBotGroupMemberSession(sessionId)
   const chat = (
     <MobileNativeChatRowOverlaysHost
       conversation={{ surfaceId: sendSurfaceId, sessionId }}
@@ -292,16 +315,19 @@ export function MobileNativeChatOverlayContent({
       linkOpenMode={linkOpenMode}
       rewind={controller.nativeChatRewind}
       rewindUnavailable={controller.nativeChatRewindUnavailable}
+      onCommentQuote={commentsAvailable ? openComment : undefined}
       editDraft={controller.chatDraftKey ? controller.setChatComposerText : undefined}
     >
       <MobileMarkdownLinksContext.Provider value={markdownLinks}>
         <MobileQueuedMessageComposerContext.Provider value={queuedComposerContext}>
           <View style={styles.overlay}>
+            {picker ? <MobileClaudeRecipient key={sessionId} picker={picker} /> : null}
             <MobileNativeChatVisualContext.Provider value={visuals}>
               <MobileNativeChatRootItemSourceContext.Provider value={detailSource}>
                 <MobileNativeChatReplyRevealsContext.Provider value={replyReveals}>
                   <MobileNativeChatNoticeContext.Provider value={noticeView}>
                     <MobileNativeChatView
+                      key={picker?.agentId ? sendSurfaceId : undefined}
                       itemNavigation={session.itemNavigation}
                       messages={messages}
                       folded={folded}
@@ -353,6 +379,7 @@ export function MobileNativeChatOverlayContent({
                       onAnswerQuestion={controller.handleNativeChatQuestionAnswer}
                       questionAttachTo={controller.nativeChatQuestionAttachTo}
                       permission={controller.nativeChatPermission}
+                      subagentScope={controller}
                       workerDock={dockWorkers}
                       workerApprovals={controller.nativeChatWorkerApprovals}
                       onRespondPermission={controller.handleNativeChatRespondPermission}
@@ -372,6 +399,9 @@ export function MobileNativeChatOverlayContent({
                       imagePreviewsByMessageId={controller.chatImagePreviewsByMessageId}
                       composerScopeKey={controller.chatComposerScopeKey}
                       draftKey={controller.chatDraftKey}
+                      commentQuote={commentQuote}
+                      onCommentSelection={commentsAvailable ? openComment : undefined}
+                      dismissComment={dismissComment}
                       onComposerTextChange={controller.setChatComposerText}
                       onAttachImage={
                         controller.nativeChatAcceptsImages
@@ -394,6 +424,9 @@ export function MobileNativeChatOverlayContent({
                       onMicPressIn={onMicPressIn}
                       onMicPressOut={onMicPressOut}
                       inputLockReason={inputLockReason}
+                      recipientPaused={
+                        picker?.finished || (connected && !!picker && !picker.target)
+                      }
                       hostOutage={hostOutage}
                       agentInstall={agentInstall}
                       startFailure={startFailure}

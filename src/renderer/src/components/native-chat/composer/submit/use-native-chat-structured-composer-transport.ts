@@ -120,12 +120,13 @@ export function useNativeChatStructuredComposerTransport(args: {
   reveal: { revealLatest: () => void; captureRevealLatest: () => () => void }
   /** Host reason for refusing turns and holding Send. */
   sendBlockedReason?: string | null
+  quickCommentScope?: string
 }): NativeChatStructuredComposerTransport {
   const { props, controller, forks, sendThroughLaunch, starting, worktreeId, optionPickerRequest } =
     args
   const { setOptionPickerRequest, onError, harnessSwitch } = args
   const { revealLatest: onSubmitted, captureRevealLatest: captureAdmittedReveal } = args.reveal
-  const { transportEnabled } = args
+  const { quickCommentScope, transportEnabled } = args
   const t = useTranslate()
   const executionHostId = getRuntimeTargetHostId(props.target)
   const { revision, statuses } = useHostAgentCatalogRevision(executionHostId)
@@ -299,6 +300,7 @@ export function useNativeChatStructuredComposerTransport(args: {
       captureAdmittedReveal,
       runtime: props.target.kind === 'local' ? 'local' : 'remote',
       sessionId: props.sessionId,
+      quickCommentScope,
       runtimeEnvironmentId:
         props.target.kind === 'local' ? null : (props.target.environmentId ?? null),
       ...((starting || !transportEnabled) && props.target.kind === 'environment'
@@ -337,6 +339,7 @@ export function useNativeChatStructuredComposerTransport(args: {
     props.sessionId,
     props.tabId,
     props.target,
+    quickCommentScope,
     revision,
     sendBlockedReason,
     sendThroughLaunch,

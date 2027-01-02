@@ -124,6 +124,7 @@ export type NativeChatComposerProps = {
   launchSeed?: NativeChatLaunchSeed
   /** Structured journal transport; absent keeps the existing PTY path unchanged. */
   structuredTransport?: NativeChatStructuredComposerTransport
+  commentAttachment?: React.ReactElement | null
   /** Compose against the source checkout until the new workspace and session exist. */
   workspacePending?: true
   /** The first prompt in an agent's launch panel: two lines that grow, Attach and dictation as its only controls,

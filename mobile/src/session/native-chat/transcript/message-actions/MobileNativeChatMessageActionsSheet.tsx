@@ -1,3 +1,5 @@
+import { mobilePickerOffset } from '../../../../quick-comments/MobileCommentMarks'
+import type { PinPassage } from '../../../../quick-comments/MobileQuickComments'
 import {
   useContext,
   useRef,
@@ -16,12 +18,12 @@ import {
   TextSelect,
   Trash2
 } from 'lucide-react-native'
-import type { NativeChatMessage } from '../../../../../../src/shared/native-chat/native-chat-types'
+import type { NativeChatMessage } from '#shared/native-chat/native-chat-types'
 import {
   appendNativeChatQuote,
   formatNativeChatQuote
-} from '../../../../../../src/shared/native-chat/input/quotes/native-chat-quote-selection'
-import { stripHiddenCharactersFromEdit } from '../../../../../../src/shared/text/prompt-hidden-characters'
+} from '#shared/native-chat/input/quotes/native-chat-quote-selection'
+import { stripHiddenCharactersFromEdit } from '#shared/text/prompt-hidden-characters'
 import {
   ActionSheetContent,
   type ActionSheetAction
@@ -38,9 +40,14 @@ import { isTransferableMobileImageBlock } from '../../composer/drafts/mobile-cre
 import { sayMobileNativeChatRewind } from '../../history/mobile-native-chat-rewind-copy'
 import { useMobileMessageTime } from '../messages/use-mobile-message-time'
 import { MobileNativeChatRewindContext } from './mobile-native-chat-rewind-context'
-import { MobileNativeChatRowOverlaysContext } from './mobile-native-chat-row-overlays'
+import {
+  isMobileChatQuoteSource,
+  MobileNativeChatRowOverlaysContext
+} from './mobile-native-chat-row-overlays'
 import { MobileNativeChatSelectTextPage } from './MobileNativeChatSelectTextPage'
-import { subscribeToNothing } from '../../../../../../src/shared/collections/subscribe-to-nothing'
+import { subscribeToNothing } from '#shared/collections/subscribe-to-nothing'
+
+import { SelectTextScreen } from './SelectTextScreen'
 
 type Props = {
   message: NativeChatMessage
@@ -48,6 +55,7 @@ type Props = {
   rewindUnavailableMessage?: string
   editDraft?: Dispatch<SetStateAction<string>>
   onClose: () => void
+  onComment?: PinPassage
 }
 
 export function MobileNativeChatMessageActionsSheet({
@@ -55,7 +63,8 @@ export function MobileNativeChatMessageActionsSheet({
   rewindable,
   rewindUnavailableMessage,
   editDraft,
-  onClose
+  onClose,
+  onComment
 }: Props): React.JSX.Element {
   const t = useMobileTranslation()
   const clipboard = useClipboardWriter()
@@ -63,6 +72,7 @@ export function MobileNativeChatMessageActionsSheet({
   const [selecting, setSelecting] = useState(false)
   // Wait for the drawer to unmount before presenting another native modal.
   const rewindAfterClose = useRef(false)
+  const selectAfterClose = useRef(false)
   // Streaming updates must not reset an active native text selection.
   const [text] = useState(() =>
     mobileNativeChatDisplayCopyText(message, t('bots.chat.nothingToReport', 'Nothing to report'))
@@ -103,9 +113,9 @@ export function MobileNativeChatMessageActionsSheet({
       newChatOffer !== 'hidden' &&
       (text.trim().length > 0 || message.blocks.some(isTransferableMobileImageBlock))
   )
-  // Only agent replies are quotable, as on desktop and in the transcript.
+  const quotable = isMobileChatQuoteSource(message)
   const quote =
-    editDraft && message.role === 'assistant'
+    editDraft && quotable
       ? (passage: string) =>
           editDraft(
             (draft) =>
@@ -160,7 +170,14 @@ export function MobileNativeChatMessageActionsSheet({
     icon: TextSelect,
     disabled: text.length === 0,
     skipAutoClose: true,
-    onPress: () => setSelecting(true)
+    onPress: () => {
+      if (quotable && onComment) {
+        selectAfterClose.current = true
+        closeSheet()
+      } else {
+        setSelecting(true)
+      }
+    }
   }
   const fallbackAction: ActionSheetAction | null =
     fork && newChatListed
@@ -193,6 +210,22 @@ export function MobileNativeChatMessageActionsSheet({
     ...(deleteFromSlackAction ? [deleteFromSlackAction] : [])
   ]
 
+  if (selecting && quotable && onComment) {
+    return (
+      <SelectTextScreen
+        text={text}
+        onClose={onClose}
+        onComment={(passage, offset) =>
+          onComment(passage, {
+            kind: 'chat',
+            messageId: message.id,
+            offset: mobilePickerOffset(message.id, text, passage, offset)
+          })
+        }
+        onQuote={quote}
+      />
+    )
+  }
   const menu = (
     <ActionSheetContent
       centeredTitle
@@ -239,6 +272,10 @@ export function MobileNativeChatMessageActionsSheet({
       visible={sheetVisible}
       onClose={closeSheet}
       onAfterClose={() => {
+        if (selectAfterClose.current) {
+          setSelecting(true)
+          return
+        }
         onClose()
         if (rewindAfterClose.current) {
           openRewind(message.id)

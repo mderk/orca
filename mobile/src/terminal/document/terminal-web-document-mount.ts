@@ -11,6 +11,7 @@ import {
 import { subscribeMobileUiLanguage, translate } from '../../i18n/mobile-i18n'
 import {
   localizeTerminalSelectionMenu,
+  terminalDocumentMarkup,
   TERMINAL_DOCUMENT_MARKUP
 } from '../terminal-webview-html/document-markup'
 import { TERMINAL_DOCUMENT_ELEMENT_STYLE } from '../terminal-webview-html/document-style'
@@ -32,7 +33,7 @@ import {
 import type { TerminalWebViewCommand } from '../webview/terminal-webview-messages'
 import type { TerminalScreenRows } from '../webview/terminal-webview-contract'
 import { readTerminalQuestion } from '#shared/terminal/input/terminal-question'
-import { errorMessage } from '../../../../src/shared/errors/error-message'
+import { errorMessage } from '#shared/errors/error-message'
 
 // Mount the native document factory with page-owned seams and fresh scope so overlapping terminals cannot share state.
 
@@ -85,11 +86,13 @@ function createPageWebglAddon(onFallback: (reason: string) => void) {
 export function mountTerminalWebDocument(
   host: HTMLElement,
   receive: (message: Record<string, unknown>) => void,
-  start: TerminalDocumentStart = { textScale: 1, shown: true }
+  start: TerminalDocumentStart & { canComment?: boolean } = { textScale: 1, shown: true }
 ): TerminalWebDocument {
   ensureDocumentStyle()
   host.classList.add(HOST_CLASS)
-  host.innerHTML = TERMINAL_DOCUMENT_MARKUP
+  host.innerHTML = start.canComment
+    ? terminalDocumentMarkup({ comment: translate('session.terminalSelection.comment', 'Comment') })
+    : TERMINAL_DOCUMENT_MARKUP
   const applyLocalizedLabels = () => {
     localizeTerminalSelectionMenu(host)
     const inputLabel = translate('session.terminal.inputLabel', 'Terminal input')

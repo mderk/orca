@@ -109,6 +109,7 @@ export function MobileSessionActiveContent(props: {
   const {
     handleSelectionMode,
     handleSelectionCopy,
+    handleSelectionComment,
     handleSelectionEvicted,
     handleClipboardWrite,
     handleModesChanged,
@@ -378,6 +379,7 @@ export function MobileSessionActiveContent(props: {
               onCellBoxChange={notifyTerminalCellBoxChange}
               onSelectionMode={handleSelectionMode}
               onSelectionCopy={handleSelectionCopy}
+              onSelectionComment={handleSelectionComment}
               onSelectionEvicted={handleSelectionEvicted}
               onClipboardWrite={handleClipboardWrite}
               onModesChanged={handleModesChanged}

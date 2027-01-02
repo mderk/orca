@@ -28,6 +28,7 @@ import {
 import type { createTerminalLiveAccessoryInput } from '../../live-input/terminal-live-accessory-input'
 import { clearTerminalLiveInputFocusTimer } from '../../live-input/terminal-live-input'
 import { stripTerminalSelectionGutter } from '#shared/terminal/output/terminal-selection-gutter'
+import { useMobileTerminalCommentSelection } from './use-mobile-terminal-comment-selection'
 import { useTerminalCopyTrimsGutter } from '../../preferences/terminal-copy-gutter-preference'
 import { failToast } from '../../../components/feedback/fail-toast'
 
@@ -62,6 +63,8 @@ export function useMobileSessionAccessorySelection(
   const clipboard = useClipboardWriter()
   const clipboardContents = useClipboardReader().contents
   const trimsGutterRef = useTerminalCopyTrimsGutter(client, connState)
+  const commentSelection = useMobileTerminalCommentSelection(scope, trimsGutterRef)
+
   const [accessoryRepeat] = useState(() =>
     createTerminalAccessoryRepeatController<ReturnType<typeof createTerminalLiveAccessoryInput>>()
   )
@@ -293,6 +296,7 @@ export function useMobileSessionAccessorySelection(
     setMobileSessionRootRef,
     handleSelectionMode,
     handleSelectionCopy,
+    ...commentSelection,
     handleSelectionEvicted,
     handleClipboardWrite,
     handleModesChanged,

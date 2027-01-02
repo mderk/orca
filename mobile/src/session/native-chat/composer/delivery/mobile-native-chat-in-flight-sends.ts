@@ -23,6 +23,7 @@ type InFlightEntry = {
   send: MobileNativeChatInFlightSend
   held: boolean
   carriedImages?: readonly PendingNativeChatImage[]
+  onRecorded?: () => void
 }
 const inFlightSends = new Map<string, InFlightEntry>()
 // Bumped when saved sends become claimable (a load brought them back or a hold let go).
@@ -51,6 +52,7 @@ export function beginMobileNativeChatInFlightSend(
     skillOrigin?: string | null
     // Its chips (only those this send took); a queued message also brings its own skills and id, so it is saved once.
     intent?: MobileNativeChatSendIntent
+    onRecorded?: () => void
   } = {}
 ): string | null {
   const destination = origin.draftDestination
@@ -75,6 +77,7 @@ export function beginMobileNativeChatInFlightSend(
     scope,
     held: true,
     carriedImages: extra.intent?.fromOfflineQueue ? [] : (carried?.images ?? []),
+    onRecorded: extra.onRecorded,
     send: {
       id,
       kind,
@@ -124,12 +127,18 @@ function dropCarriedChips(
 }
 
 /** The outcome is known (sent, refused, or handed back): the saved copy goes. */
-export function settleMobileNativeChatInFlightSend(id: string | null): void {
+export function settleMobileNativeChatInFlightSend(
+  id: string | null,
+  outcome: 'sent' | 'recorded' | 'kept' = 'kept'
+): void {
   const entry = id ? inFlightSends.get(id) : undefined
   if (!entry || !id) {
     return
   }
   inFlightSends.delete(id)
+  if (outcome !== 'kept') {
+    entry.onRecorded?.()
+  }
   saveMobileNativeChatDraft(entry.scope, 'immediate')
 }
 

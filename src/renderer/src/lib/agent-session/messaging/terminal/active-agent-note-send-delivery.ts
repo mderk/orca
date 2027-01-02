@@ -129,7 +129,7 @@ export async function sendPromptWithGuardedPasteAndEnter(
 }
 
 /** The PTY's own machine: a paired server's SSH target is not the server; older hosts omit the host id. */
-function pasteIngestMachine(
+export function pasteIngestMachine(
   runtimeTarget: Parameters<typeof callRuntimeRpc>[0],
   terminal: Pick<RuntimeTerminalSummary, 'executionHostId'>
 ): RemotePtyOwnerMachine | null {

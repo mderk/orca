@@ -1,3 +1,4 @@
+import { quickCommentsEnabled } from '#shared/quick-comments-mobile'
 import type { MobileSessionGroups } from './mobile-session-groups'
 import { useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import {
@@ -10,6 +11,7 @@ import {
 import { composerInputStylesSheet } from '../components/composer-input/composer-input-styles'
 import { DIM_FADE } from '../components/motion/dim-fade'
 import { TextField } from '../components/composer-input/TextField'
+import { MobileTerminalQuickComments } from '../terminal/session/input-controls/MobileTerminalQuickComments'
 import { MobileTerminalLiveInputStatus } from '../terminal/session/input-controls/MobileTerminalLiveInputStatus'
 import {
   MobileTerminalInputActions,
@@ -61,6 +63,7 @@ export type MobileSessionCommandDockController = Pick<
   | 'liveInput'
   | 'dictationControls'
   | 'terminalSend'
+  | 'accessorySelection'
   | 'attachments'
   | 'presentation'
 > &
@@ -192,6 +195,7 @@ export function MobileSessionCommandDock({
       ]}
       onLayout={(event) => setOwnWidth(event.nativeEvent.layout.width)}
     >
+      <TerminalQuickCommentsDock controller={controller} />
       {(!pillShown || expansion.sheetScope !== null) && (
         <AppColorScheme>
           <MobileTerminalMoreKeysSheet
@@ -269,6 +273,49 @@ export function MobileSessionCommandDock({
         </View>
       )}
     </MotionView>
+  )
+}
+
+function TerminalQuickCommentsDock({
+  controller
+}: {
+  controller: Pick<
+    MobileSessionGroups,
+    'accessorySelection' | 'terminalSend' | 'dictationControls' | 'dictationSettings'
+  >
+}) {
+  const { terminalCommentScope, quoteRequest, dismissQuoteRequest } = controller.accessorySelection
+  const { canSendQuickCommentPrompt, sendQuickCommentPrompt, dismissSoftwareKeyboard } =
+    controller.terminalSend
+  if (!quickCommentsEnabled || !terminalCommentScope) {
+    return null
+  }
+  const { dictationMode, dictationEnabled } = controller.dictationSettings
+  const { dictation, handleDictationToggle, handleDictationPressIn, handleDictationPressOut } =
+    controller.dictationControls
+  return (
+    <MobileTerminalQuickComments
+      key={terminalCommentScope}
+      scope={terminalCommentScope}
+      quoteRequest={quoteRequest}
+      onDismissQuote={dismissQuoteRequest}
+      mic={
+        dictationEnabled
+          ? {
+              onMicPress: handleDictationToggle,
+              micActive: dictation.isStarting || dictation.isRecording,
+              micStarting: dictation.isStarting,
+              micProcessing: dictation.isProcessing,
+              dictationMode,
+              onMicPressIn: handleDictationPressIn,
+              onMicPressOut: handleDictationPressOut
+            }
+          : undefined
+      }
+      canSend={canSendQuickCommentPrompt}
+      onDismissKeyboard={dismissSoftwareKeyboard}
+      sendPrompt={sendQuickCommentPrompt}
+    />
   )
 }
 

@@ -1,7 +1,7 @@
 import type { TerminalFontStyle } from '../preferences/terminal-font-style'
-import type { ParsedFileLinkLocation } from '../../../../src/shared/file-links/file-link-location'
-import type { RuntimeMobileTerminalTheme } from '../../../../src/shared/remote-runtime/session-graph/runtime-mobile-session-tab-contracts'
-import type { TerminalOscLinkRange } from '../../../../src/shared/terminal/links/terminal-osc-link-ranges'
+import type { ParsedFileLinkLocation } from '#shared/file-links/file-link-location'
+import type { RuntimeMobileTerminalTheme } from '#shared/remote-runtime/session-graph/runtime-mobile-session-tab-contracts'
+import type { TerminalOscLinkRange } from '#shared/terminal/links/terminal-osc-link-ranges'
 import type { StyleProp, ViewStyle } from 'react-native'
 import type { TerminalFileTapFallback } from '../document/surface-input/surface-tap'
 import type { TerminalCellBox } from '../viewport/terminal-cell-box'
@@ -73,6 +73,7 @@ export type TerminalPointerInput = {
 export type TerminalSelectionEvents = {
   onSelectionMode?: (active: boolean) => void
   onSelectionCopy?: (text: string) => void
+  onSelectionComment?: (text: string) => void
   onSelectionEvicted?: () => void
   onClipboardWrite?: (text: string) => void
   onModesChanged?: (modes: TerminalModes) => void

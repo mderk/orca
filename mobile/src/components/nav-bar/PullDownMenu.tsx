@@ -63,9 +63,11 @@ function freezeMenuGroups(
   groups: PullDownMenuGroups
 ): readonly (readonly ClosedPullDownMenuItem[])[] {
   return groups.map((group) =>
-    group.map(({ onPress: _onPress, renderIcon, ...display }) =>
-      renderIcon ? { ...display, renderedIcon: renderIcon() } : display
-    )
+    group.map(({ onPress: _onPress, renderIcon, renderLeading, ...display }) => {
+      const leading = renderLeading?.()
+      const item = { ...display, renderLeading: () => leading }
+      return renderIcon ? { ...item, renderedIcon: renderIcon() } : item
+    })
   )
 }
 
@@ -366,6 +368,7 @@ function PullDownMenuRow({
             action.disabled && styles.itemDisabled
           ]}
         >
+          {action.renderLeading?.()}
           {stacked && icon ? <View style={styles.fixedIcon}>{icon}</View> : null}
           <View style={[styles.labelBlock, stacked && styles.labelBlockStacked]}>
             <Text
@@ -445,6 +448,7 @@ const stylesSheet = themedStyleSheet((colors) => ({
   fixedIcon: { flexShrink: 0 },
   labelBlock: {
     flexShrink: 1,
+    minWidth: 0,
     gap: 2
   },
   labelBlockStacked: { flexGrow: 1 },

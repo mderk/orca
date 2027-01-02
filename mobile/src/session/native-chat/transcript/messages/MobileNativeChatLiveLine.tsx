@@ -13,7 +13,7 @@ import {
 import { DisclosureChevron } from '../../../../components/list/DisclosureChevron'
 import { MOBILE_NATIVE_CHAT_LIVE_LINE_ID } from '../viewport/mobile-native-chat-line-glide'
 import { MobileNativeChatLeaveTailContext } from '../viewport/mobile-native-chat-leave-tail-context'
-import { nativeChatReasoningDisclosureKey } from '../../../../../../src/shared/native-chat/transcript/row-content/native-chat-reasoning-row'
+import { nativeChatReasoningDisclosureKey } from '#shared/native-chat/transcript/row-content/native-chat-reasoning-row'
 import {
   formatMobileNativeChatActiveTurnLabel,
   formatMobileNativeChatDuration,
@@ -24,7 +24,7 @@ import {
   describeNativeChatActiveTurnLabel,
   nativeChatElapsedSeconds,
   type NativeChatActiveTurnLabel
-} from '../../../../../../src/shared/native-chat/transcript/turns/native-chat-turn-status'
+} from '#shared/native-chat/transcript/turns/native-chat-turn-status'
 import { useSharedNowSnapshot } from '../../../../hooks/use-now'
 import { ControlSwap } from '../../../../components/motion/ControlSwap'
 import type { Translate } from '../../../../i18n/mobile-i18n'
@@ -246,7 +246,7 @@ export function MobileNativeChatLiveLine({
       {reasoning && open ? (
         <View style={styles.body}>
           <MobileNativeChatReasoningBody
-            positionKey={nativeChatReasoningDisclosureKey(reasoning.message.id)}
+            messageId={reasoning.message.id}
             markdown={reasoning.markdown}
             streaming
             fontScale={fontScale}

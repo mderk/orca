@@ -25,6 +25,7 @@ import { useMobileNativeChatSendError } from './native-chat/composer/delivery/us
 import { mobileNativeChatScopeKey } from './native-chat/conversation/mobile-native-chat-scope-key'
 import { mobileNativeChatOverlayInputLockReason } from './native-chat/status/mobile-native-chat-overlay-lock-reason'
 import { useMobileSendCompletionGeneration } from './use-mobile-send-completion-generation'
+import type { useMobileSessionSubagentLink } from './use-mobile-session-subagent-link'
 
 export function useMobileSessionNativeChatDictation(
   scope: Pick<
@@ -46,7 +47,8 @@ export function useMobileSessionNativeChatDictation(
   >,
   paneTerminalHandles: readonly string[],
   sendLiveTerminalInput: (handle: string, bytes: string) => Promise<boolean>,
-  itemLink?: MobileSessionItemLink
+  itemLink?: MobileSessionItemLink,
+  subagentLink?: ReturnType<typeof useMobileSessionSubagentLink>
 ) {
   const { hostId, worktreeId } = scope.route
   const { client, pairedHostClient, connState } = scope.connection
@@ -66,9 +68,9 @@ export function useMobileSessionNativeChatDictation(
       noteExplicitTerminalOpen({ ...scope, nativeChat, subscriptions }, h, { intent: 'user' })
     }
   }, [])
-  const nativeChatScopeKey = mobileNativeChatScopeKey(hostId, worktreeId, activeSessionTabId)
+
   const nativeChatSendError = useMobileNativeChatSendError({
-    scopeKey: nativeChatScopeKey,
+    scopeKey: mobileNativeChatScopeKey(hostId, worktreeId, activeSessionTabId),
     showToast
   })
   const nativeChatReadability = useMobileNativeChatReadability(client, worktreeId)
@@ -97,13 +99,14 @@ export function useMobileSessionNativeChatDictation(
   )
   const nativeChatController = useMobileNativeChatController({
     botChat,
-    itemLink,
+    itemLink: itemLink && subagentLink ? { ...itemLink, subagent: subagentLink } : itemLink,
     client,
     pairedHostClient,
     hostId,
     worktreeId,
     activeSessionTab,
     activeSessionTabId,
+    activeHandle,
     activeHandleRef,
     deviceTokenRef,
     nativeChatTranscriptIsLocalReadable,
@@ -126,6 +129,7 @@ export function useMobileSessionNativeChatDictation(
     connState,
     nativeChatInputLockReason
   )
+  const nativeChatScopeKey = nativeChatController.chatDraftKey
   const routeKey = nativeChatScopeKey ?? `${hostId}\0${worktreeId}`
   const getSendCompletionGeneration = useMobileSendCompletionGeneration({
     onBlur: resetLiveInputFocus,
