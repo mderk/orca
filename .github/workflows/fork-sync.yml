@@ -1,0 +1,132 @@
+name: Fork upstream sync
+
+on:
+  schedule:
+    - cron: '17 * * * *'
+  workflow_dispatch:
+    inputs:
+      preview:
+        description: Check for a release without creating a branch or pull request
+        type: boolean
+        default: true
+
+permissions: {}
+
+concurrency:
+  group: mderk-orca-upstream-sync
+  cancel-in-progress: false
+
+jobs:
+  propose:
+    if: >-
+      github.repository == 'mderk/orca' &&
+      github.ref_type == 'branch' &&
+      github.ref_name == github.event.repository.default_branch
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - name: Propose the latest stable Orca update
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PREVIEW: ${{ inputs.preview == true }}
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          repository=mderk/orca
+          upstream=stablyai/orca
+          target=integration
+          candidate_prefix=mderk/upstream-sync/
+          repo_api="repos/$repository"
+
+          summary() {
+            printf '%s\n' "$*" >> "$GITHUB_STEP_SUMMARY"
+          }
+          fail() {
+            summary "$*"
+            exit 1
+          }
+
+          tag=$(gh api "repos/$upstream/releases/latest" --jq .tag_name)
+          [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] ||
+            fail "The upstream latest release tag does not match vX.Y.Z."
+          release_url="https://github.com/$upstream/releases/tag/$tag"
+          head=$(gh api "repos/$upstream/commits/$tag" --jq .sha)
+          base=$(gh api "$repo_api/git/ref/heads/$target" --jq .object.sha)
+          [[ "$base" =~ ^[0-9a-f]{40}$ && "$head" =~ ^[0-9a-f]{40}$ ]] ||
+            fail "GitHub did not return valid commit IDs for the release and target branch."
+
+          comparison="$repo_api/compare/$base...stablyai:$head"
+          status=$(gh api --method GET "$comparison" -f per_page=1 --jq .status)
+          summary "Upstream release [$tag]($release_url) at $head. Target $target at $base."
+          case "$status" in
+            identical|behind)
+              summary "The target branch already contains this release."
+              exit 0
+              ;;
+            ahead|diverged) ;;
+            *) fail "GitHub returned an unexpected comparison status." ;;
+          esac
+
+          existing=$(gh api --paginate --method GET "$repo_api/pulls" -f state=open -f "base=$target" \
+            --jq '.[] | select(.head.repo.full_name == "mderk/orca" and (.head.ref | startswith("mderk/upstream-sync/"))) | .html_url')
+          if [[ -n "$existing" ]]; then
+            summary "Review the existing update proposal before opening another."
+            summary "$existing"
+            exit 0
+          fi
+
+          # Release commits come from different lines of development. Compare release to release.
+          version=$(gh api "$repo_api/contents/package.json?ref=$base" --jq .content | base64 -d | jq -er .version)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "Invalid installed release version."
+          [[ "$(printf '%s\n' "$version" "${tag#v}" | sort -V | tail -1)" == "${tag#v}" && "v$version" != "$tag" ]] ||
+            fail "The release does not advance the integration version. Check the source tags."
+          previous=$(gh api "repos/$upstream/commits/v$version" --jq .sha)
+          [[ "$previous" =~ ^[0-9a-f]{40}$ ]] || fail "Invalid previous release commit."
+          ancestor=$(gh api --method GET "$repo_api/compare/$previous...$base" -f per_page=1 --jq .status)
+          [[ "$ancestor" == ahead || "$ancestor" == identical ]] || fail "Previous release is missing from integration."
+
+          # Keep the entire fork workflow directory. No upstream code runs with this token.
+          workflows=$(gh api "$repo_api/git/trees/$base" --jq '.tree[] | select(.path==".github" and .type=="tree") | .sha')
+          workflows=$(gh api "$repo_api/git/trees/$workflows" --jq '.tree[] | select(.path=="workflows" and .type=="tree") | .sha')
+          source=$(gh api "$repo_api/git/commits/$head" --jq .tree.sha)
+          [[ "$workflows" =~ ^[0-9a-f]{40}$ && "$source" =~ ^[0-9a-f]{40}$ ]] || fail "Missing release tree or fork workflows."
+          summary "Preparing v$version → $tag, preserving the fork workflows."
+          if [[ "$PREVIEW" == 'true' ]]; then
+            summary "Preview complete. No branch or pull request was created."
+            exit 0
+          fi
+
+          candidate="$candidate_prefix$tag-${base:0:12}-${head:0:12}-release"
+          tree=$(jq -n --arg src "$source" --arg wf "$workflows" \
+            '{base_tree:$src,tree:[{path:".github/workflows",mode:"040000",type:"tree",sha:$wf}]}' |
+            gh api --method POST "$repo_api/git/trees" --input - --jq .sha)
+          [[ "$tree" =~ ^[0-9a-f]{40}$ ]] || fail "Could not prepare release tree."
+          error_log=$(mktemp)
+          if ! candidate_sha=$(gh api "$repo_api/git/ref/heads/$candidate" --jq .object.sha 2>"$error_log"); then
+            if ! grep -Fq '(HTTP 404)' "$error_log"; then
+              cat "$error_log" >&2
+              fail "Could not read the proposal branch."
+            fi
+            # The old tag is the shared base. GitHub can open the PR before conflicts are resolved.
+            candidate_sha=$(gh api --method POST "$repo_api/git/commits" -f message="Prepare Orca $tag with fork workflows" \
+              -f tree="$tree" -f "parents[]=$previous" -f "parents[]=$head" --jq .sha)
+            [[ "$candidate_sha" =~ ^[0-9a-f]{40}$ ]] || fail "Could not prepare proposal commit."
+            gh api --method POST "$repo_api/git/refs" -f "ref=refs/heads/$candidate" -f "sha=$candidate_sha" --silent
+          fi
+
+          [[ "$candidate_sha" =~ ^[0-9a-f]{40}$ ]] || fail "Invalid candidate commit."
+          actual=$(gh api "$repo_api/git/commits/$candidate_sha" --jq '[.tree.sha,.parents[].sha] | join(" ")')
+          [[ "$actual" == "$tree $previous $head" ]] || fail "Proposal changed. Inspect it before retrying."
+          current=$(gh api "$repo_api/git/ref/heads/$target" --jq .object.sha)
+          [[ "$current" == "$base" ]] ||
+            fail "The integration branch advanced during the run. Rerun to prepare a new proposal."
+
+          body=$(printf 'Review the upstream [Orca %s release](%s). The fork retains its workflows.\n\nResolve conflicts on this branch, run the fork checks, then use a merge commit. No automatic installation.\n\nUpstream commit `%s`.\n' "$tag" "$release_url" "$head")
+          pr_url=$(gh api --method POST "$repo_api/pulls" \
+            -f "base=$target" -f "head=$candidate" -f "title=Update Orca to $tag" \
+            -f "body=$body" --jq .html_url)
+          summary "$pr_url"

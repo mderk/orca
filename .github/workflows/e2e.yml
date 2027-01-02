@@ -153,7 +153,6 @@ jobs:
       - uses: ./.github/actions/install-node-dependencies
         id: deps
         with:
-          restore-xterm-build: 'true'
           native-runtime: node
           persist-native-cache: 'false'
           cache-electron-package: 'true'
@@ -265,7 +264,6 @@ jobs:
       - &e2e_deps
         uses: ./.github/actions/install-node-dependencies
         with:
-          restore-xterm-build: 'true'
           native-runtime: electron
 
       - &e2e_output
