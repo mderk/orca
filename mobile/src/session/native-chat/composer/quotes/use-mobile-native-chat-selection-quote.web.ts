@@ -12,7 +12,21 @@ let quote: MobileSelectedPassage | null = null
 const subscribers = new Set<() => void>()
 
 function updateQuote() {
-  quote = readQuote()
+  const next = readQuote()
+  const previous = quote?.location
+  const location = next?.location
+  if (
+    next?.text === quote?.text &&
+    next?.replyId === quote?.replyId &&
+    previous?.kind === 'chat' &&
+    location?.kind === 'chat' &&
+    previous.messageId === location.messageId &&
+    previous.offset === location.offset &&
+    previous.text === location.text
+  ) {
+    return
+  }
+  quote = next
   for (const notify of subscribers) {
     notify()
   }
@@ -39,25 +53,27 @@ function readQuote(): MobileSelectedPassage | null {
     return null
   }
   const { text, range } = match
+  const replyId = match.source.getAttribute('data-native-chat-reply-id')
   const start = range.startContainer
   const element = start instanceof Element ? start : start.parentElement
   const source = element?.closest('[data-comment-message]')
   const messageId = source?.getAttribute('data-comment-message')
   if (!source || !messageId || !source.contains(range.endContainer)) {
-    return { text }
+    return { text, replyId }
   }
   if (
     Array.from(source.querySelectorAll('[data-native-chat-secret]')).some((node) =>
       range.intersectsNode(node)
     )
   ) {
-    return { text }
+    return { text, replyId }
   }
   const prefix = document.createRange()
   prefix.selectNodeContents(source)
   prefix.setEnd(start, range.startOffset)
   return {
     text,
+    replyId,
     location: { kind: 'chat', messageId, offset: prefix.toString().length, text: range.toString() }
   }
 }
@@ -67,8 +83,13 @@ export function useMobileSelectedPassage(): MobileSelectedPassage | null {
 }
 
 /** The agent-reply passage the page's selection holds, as desktop's Add to chat reads it; null otherwise. */
-export function useMobileNativeChatSelectionQuote(): string | null {
-  return useSyncExternalStore(subscribe, () => quote?.text ?? null)
+export function useMobileNativeChatSelectionQuote(): MobileSelectedPassage | null {
+  return useSyncExternalStore(subscribe, () => quote)
+}
+
+/** Once a passage is acted on, its handles and the selection bar go. */
+export function clearMobileNativeChatSelection(): void {
+  document.getSelection()?.removeAllRanges()
 }
 
 /** Whether anything inside `body` is selected: only that, since a dragged handle fires this constantly. */

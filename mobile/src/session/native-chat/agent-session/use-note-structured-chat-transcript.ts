@@ -1,5 +1,5 @@
 import { useEffect } from 'react'
-import type { StructuredAgentSessionState } from '#shared/agent-session/view/live-read/structured-agent-session-reducer'
+import type { MobileStructuredSessionStates } from './mobile-structured-session-states'
 import type { RpcClient } from '../../../transport/rpc/rpc-client-contract'
 import {
   markStructuredStatePartial,
@@ -14,12 +14,19 @@ export function useNoteStructuredChatTranscript(
   client: RpcClient | null,
   /** The chat's identity while its live read is ready; null otherwise. */
   liveSessionKey: string | null,
-  state: StructuredAgentSessionState,
+  states: MobileStructuredSessionStates,
   /** The read asked for every agent's rows. */
   asked: boolean
 ): void {
   useEffect(() => {
-    if (liveSessionKey) {
+    if (!liveSessionKey) {
+      return
+    }
+    const note = () => {
+      const state = states.read(liveSessionKey)
+      if (state.status !== 'ready') {
+        return
+      }
       const isLive = () => client?.getState() === 'connected'
       const allAgentRows =
         asked && !!client && cachedHostSubscribeCapabilities(client)?.subagentRows === true
@@ -31,5 +38,7 @@ export function useNoteStructuredChatTranscript(
         storedStructuredCopy(state, at, allAgentRows)
       )
     }
-  }, [asked, client, liveSessionKey, state])
+    note()
+    return states.subscribe(note)
+  }, [asked, client, liveSessionKey, states])
 }

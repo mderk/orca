@@ -11,25 +11,12 @@ import {
 import type { StructuredAgentSessionState } from '#shared/agent-session/view/live-read/structured-agent-session-reducer'
 import type { StructuredAgentSessionOptimisticMessage } from '#shared/agent-session/view/structured-agent-session-message-projection'
 import { createStructuredAgentSessionMessageProjection } from '#shared/agent-session/view/structured-agent-session-message-stream'
-import { tuiAgentDisplayName } from '#shared/agent-launch/catalog/tui-agent-display-names'
+import { useMobileTuiAgentLabel } from '../../../../agents/use-mobile-tui-agent-label'
 import { withNativeChatCutTurnNotices } from '#shared/native-chat/transcript/turns/native-chat-cut-turn-notice'
 import { omitNativeChatThreadGoalRows } from '#shared/native-chat/transcript/turns/native-chat-thread-goal-rows'
-import { createStructuredQuestionProjection } from '#shared/native-chat/transcript/messages/structured-agent-question-projection'
-import { projectStructuredAgentStartItem } from '#shared/native-chat/transcript/messages/structured-agent-start-projection'
-import {
-  projectAutomationRunNotStartedItem,
-  projectAutomationSavedItem,
-  projectBotItemNoteItem
-} from '#shared/structured-automation-saved-projection'
+import type { AgentJournalRenderItem } from '#shared/agent-session/journal/agent-session-journal-types'
+import { mobileStructuredTranscript } from '../projection/mobile-structured-transcript-rows'
 import { useMobileStructuredSubagentRows } from '../../agent-session/use-mobile-structured-subagent-rows'
-
-const mobileStructuredTranscript = createStructuredQuestionProjection(
-  (item) =>
-    projectAutomationRunNotStartedItem(item) ??
-    projectAutomationSavedItem(item) ??
-    projectBotItemNoteItem(item) ??
-    projectStructuredAgentStartItem(item)
-)
 
 /** The chat's transcript rows, its messages with this phone's sends in flight, and the prompts they resolved.
  * From this phone's /clear press until its divider lands, the rows drawn at the press stay hidden:
@@ -67,28 +54,32 @@ export function useMobileStructuredTranscript(
     setClearSent(null)
   }
   const floor = clearing ? clearSentTail + 1 : latestClear
-  const transcriptItems = useMemo(
-    () =>
-      withNativeChatCutTurnNotices(streamedRowsFromFloor(state.items, floor), {
-        agentName: agent ? (tuiAgentDisplayName(agent) ?? agent) : undefined
-      }),
-    [agent, floor, state.items]
+  const agentName = useMobileTuiAgentLabel(agent)
+  const projectItems = useCallback(
+    (items: readonly AgentJournalRenderItem[]) =>
+      withNativeChatCutTurnNotices(streamedRowsFromFloor(items, floor), { agentName }),
+    [agentName, floor]
   )
+  const transcriptItems = useMemo(() => projectItems(state.items), [projectItems, state.items])
   const projectMessages = useMemo(
     () => createStructuredAgentSessionMessageProjection(mobileStructuredTranscript.messages),
     []
   )
   const questionTranscript = useMemo(() => mobileStructuredTranscript.stream(), [])
-  const messages = useMemo(() => {
-    const projected = projectMessages(transcriptItems, optimistic, state.submissions)
-    return noteStreamedTextDerivation(
-      projectMessages,
-      projected,
-      [],
-      // The composer has a separate goal strip.
-      omitNativeChatThreadGoalRows(projected)
-    )
-  }, [transcriptItems, optimistic, state.submissions, projectMessages])
+  const drawMessages = useCallback(
+    (items: readonly AgentJournalRenderItem[]) => {
+      const projected = projectMessages(items, optimistic, state.submissions)
+      return noteStreamedTextDerivation(
+        projectMessages,
+        projected,
+        [],
+        // The composer has a separate goal strip.
+        omitNativeChatThreadGoalRows(projected)
+      )
+    },
+    [optimistic, state.submissions, projectMessages]
+  )
+  const messages = useMemo(() => drawMessages(transcriptItems), [drawMessages, transcriptItems])
   const turnJournal = useMemo(
     () => ({ items: transcriptItems, submissions: state.submissions }),
     [transcriptItems, state.submissions]
@@ -101,6 +92,8 @@ export function useMobileStructuredTranscript(
     messages,
     // Passed through whole to the session's contract.
     subagents: { subagentRows, subagentRoster: state.subagentRoster },
+    projectItems,
+    drawMessages,
     receipts: questionTranscript(transcriptItems).receipts
   }
 }

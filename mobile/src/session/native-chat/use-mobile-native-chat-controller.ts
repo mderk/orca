@@ -18,6 +18,7 @@ import { useMobileNativeChatActiveResolution } from './conversation/use-mobile-n
 import { useClaimTerminalAskDraft } from './input/prompts/mobile-native-chat-prompt-drafts'
 import { useMobileNativeChatPromptController } from './input/prompts/use-mobile-native-chat-prompt-controller'
 import { nativeChatPendingSendPlacement } from '#shared/native-chat/transcript/pending-sends/native-chat-pending-sends'
+import { TERMINAL_SEND_PRECEDING_WRITES_RUNTIME_CAPABILITY } from '#shared/terminal/runtime-policy/terminal-runtime-capabilities'
 import { agentStatusAuthorityObservedAt } from '#shared/agent-status/contracts/agent-status-freshness'
 import {
   claudeAgentDraftTab,
@@ -186,9 +187,13 @@ export function useMobileNativeChatController(args: ControllerArgs): MobileNativ
     ? client != null && activeChatSessionId != null && connState === 'connected'
     : nativeChatInputLeaseReady && connState === 'connected' && activeChatAgentConfirmed
 
+  const sendsWhole =
+    args.hostCapabilities?.includes(TERMINAL_SEND_PRECEDING_WRITES_RUNTIME_CAPABILITY) === true
+
   const { stop: handleNativeChatStop, ...bridgePromptWrites } = useMobileBridgeChatPromptWrites({
     client,
     enabled: inputSendable && canWriteMain,
+    sendsWhole,
     handleRef: activeHandleRef,
     deviceTokenRef,
     agentRef: activeChatAgentRef,
@@ -279,6 +284,7 @@ export function useMobileNativeChatController(args: ControllerArgs): MobileNativ
     claudeTerminal,
     client,
     enabled: inputSendable && !activeChatStructured,
+    sendsWhole,
     handleRef: activeHandleRef,
     deviceTokenRef,
     agentRef: activeChatAgentRef,
@@ -394,6 +400,7 @@ export function useMobileNativeChatController(args: ControllerArgs): MobileNativ
     nativeChatWorkingStartedAt: activeTurn.workingStartedAt,
     nativeChatSettledTurns: activeTurn.settledTurns,
     nativeChatTurnJournal: activeChatStructured ? structuredNativeChat.turnJournal : null,
+    nativeChatStreamedReply: activeChatStructured ? structuredNativeChat.streamedReply : null,
     nativeChatReceipts: activeChatStructured ? structuredNativeChat.receipts : null,
     nativeChatActionablePromptIds: structuredNativeChat.actionablePromptIds,
     nativeChatCommandRefusalCauses: structuredNativeChat.commandRefusalCauses,
@@ -428,6 +435,7 @@ export function useMobileNativeChatController(args: ControllerArgs): MobileNativ
     nativeChatSteerInterrupts: activeChatStructured && structuredNativeChat.steering === 'queue',
     nativeChatForkSupport: activeChatStructured ? structuredNativeChat.forkSupport : undefined,
     nativeChatUsageLimit: activeChatStructured ? structuredNativeChat.usageLimit : null,
-    nativeChatUnresolvedFailureRows: structuredNativeChat.unresolvedFailureRows
+    nativeChatUnresolvedFailureRows: structuredNativeChat.unresolvedFailureRows,
+    nativeChatStartFailureId: activeChatStructured ? structuredNativeChat.startFailureId : null
   }
 }

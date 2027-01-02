@@ -9,7 +9,12 @@ import {
 } from 'react'
 import { isImeOwnedKeyboardEvent } from '@/lib/text-input/ime/ime-composition-keyboard-event'
 import { MessageSquare, Mic, Quote, Square } from 'lucide-react'
-import { commentLocation, liveAnchor, type CommentAnchor } from './NativeChatCommentMarks'
+import {
+  commentLocation,
+  liveAnchor,
+  NativeChatCommentMarks,
+  type CommentAnchor
+} from './NativeChatCommentMarks'
 import { useQuickCommentsEnabled } from '@/components/quick-comments/use-quick-comments-enabled'
 import { structuredAgentSessionDraftScopeKey } from '@/store/native-chat/drafts/native-chat-draft-scope'
 import type { NativeChatStructuredViewProps } from '../native-chat-view-types'
@@ -71,6 +76,10 @@ export function useStructuredChatQuickComments(
   return {
     ...review,
     scope: enabled ? scope : undefined,
+    renderMarks: (rootRef: RefObject<HTMLElement | null>) =>
+      enabled && review.hasMarks && pane.isVisible ? (
+        <NativeChatCommentMarks key={scope} rootRef={rootRef} {...review.marks} />
+      ) : null,
     list: enabled && composerShown ? review.list : null
   }
 }

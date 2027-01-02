@@ -1,4 +1,5 @@
 import { useCallback } from 'react'
+import { useMobileNativeChatSettlingSend } from './use-mobile-native-chat-settling-send'
 import type { MobileNativeChatViewProps } from '../../mobile-native-chat-view-props'
 import type { MobileNativeChatTailFollow } from '../../transcript/viewport/use-mobile-native-chat-tail-follow'
 import { useMobileNativeChatRefusedSends } from '../../transcript/notices/use-mobile-native-chat-refused-sends'
@@ -23,25 +24,7 @@ export function useMobileChatDelivery(
     pickedTargetSelection
   } = props
   const { onStructuredSendSettled, sendWithPin } = tail
-  const sendStructured = useCallback<typeof onSend>(
-    async (text, intent) => {
-      let clientMessageId: string | undefined
-      try {
-        return await onSend(text, {
-          ...intent,
-          onCreated: (id) => {
-            clientMessageId = id
-            intent?.onCreated?.(id)
-          }
-        })
-      } finally {
-        if (clientMessageId) {
-          onStructuredSendSettled(clientMessageId)
-        }
-      }
-    },
-    [onSend, onStructuredSendSettled]
-  )
+  const sendStructured = useMobileNativeChatSettlingSend(onSend, onStructuredSendSettled)
   const sendToHost = structuredActivityUi ? sendStructured : onSend
   const offlineQueue = useMobileNativeChatOfflineQueue({
     scope: draftKey,
